@@ -32,6 +32,7 @@ export default function NewServicePage() {
     ).unwrap();
 
     setCreatedService(savedService);
+    return savedService;
   }
 
   return (
@@ -98,11 +99,16 @@ export default function NewServicePage() {
 
                 <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
                   <div>
+                    <dt className="text-muted-foreground">Service ID</dt>
+                    <dd className="mt-1 font-medium">{createdService.id}</dd>
+                  </div>
+
+                  <div>
                     <dt className="text-muted-foreground">
                       Operator
                     </dt>
                     <dd className="mt-1 font-medium">
-                      {createdService.operator}
+                      {createdService.operatorName}
                     </dd>
                   </div>
 

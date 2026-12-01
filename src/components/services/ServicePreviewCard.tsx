@@ -12,10 +12,12 @@ import type { ServiceFormInput } from "@/lib/validation/service";
 
 type ServicePreviewCardProps = {
   values: ServiceFormInput;
+  operatorName?: string;
 };
 
 export function ServicePreviewCard({
   values,
+  operatorName,
 }: ServicePreviewCardProps) {
   const checklist = getServiceChecklist(values);
 
@@ -60,7 +62,7 @@ export function ServicePreviewCard({
 
           <div className="rounded-lg bg-muted p-4">
             <p className="text-sm text-muted-foreground">
-              {values.operator}
+              {operatorName ?? "Choose an operator"}
             </p>
 
             <p className="mt-2 text-2xl font-semibold">

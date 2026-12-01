@@ -107,6 +107,237 @@
       "subscribers": 0,
       "createdAt": "2026-11-17T09:19:50.294Z",
       "id": 6
+    },
+    {
+      "name": "FC 26",
+      "provider": "EA SPORTS",
+      "category": "Games",
+      "description": "piugpiug iug puig [o uh",
+      "operator": "Cedar Mobile",
+      "price": 20,
+      "cycle": "Monthly",
+      "trialDays": 1,
+      "keyword": "GAME",
+      "shortcode": "2345",
+      "notificationUrl": "https://share.google/Vm9bFcdVkjD8ZNBMg",
+      "sendWelcomeSms": true,
+      "status": "Active",
+      "subscribers": 0,
+      "createdAt": "2026-11-21T17:40:32.659Z",
+      "id": 7
+    }
+  ],
+  "subscribers": [
+    {
+      "id": 1,
+      "billingDetails": {
+        "subscriptionCode": "SUB-20260902-0481",
+        "operatorCountry": "Lebanon",
+        "priceLabel": "$0.99 / week",
+        "channel": "Web checkout (OTP)",
+        "trialEndsOn": "2026-09-03",
+        "nextRenewalOn": "2026-11-18",
+        "successfulCharges": 10,
+        "failedCharges": 1,
+        "daysSubscribed": 70,
+        "charges": [
+          {
+            "transactionId": "TX-88412",
+            "date": "2026-11-11",
+            "amount": 0.99,
+            "result": "Charged"
+          },
+          {
+            "transactionId": "TX-87230",
+            "date": "2026-11-04",
+            "amount": 0.99,
+            "result": "Charged"
+          },
+          {
+            "transactionId": "TX-86105",
+            "date": "2026-10-28",
+            "amount": 0.99,
+            "result": "Charged"
+          },
+          {
+            "transactionId": "TX-85011",
+            "date": "2026-10-21",
+            "amount": 0.99,
+            "result": "Failed · low balance"
+          },
+          {
+            "transactionId": "TX-85077",
+            "date": "2026-10-22",
+            "amount": 0.99,
+            "result": "Charged (retry)"
+          },
+          {
+            "transactionId": "TX-83920",
+            "date": "2026-10-14",
+            "amount": 0.99,
+            "result": "Charged"
+          }
+        ],
+        "activity": [
+          {
+            "title": "Renewed · $0.99 charged",
+            "occurredAt": "2026-11-11T09:02"
+          },
+          {
+            "title": "Charge failed, retried next day",
+            "occurredAt": "2026-10-21T09:01"
+          },
+          {
+            "title": "Free trial ended, first charge",
+            "occurredAt": "2026-09-03T09:00"
+          },
+          {
+            "title": "OTP verified, subscription started",
+            "occurredAt": "2026-09-02T18:44"
+          },
+          {
+            "title": "Opened checkout page",
+            "occurredAt": "2026-09-02T18:43"
+          }
+        ]
+      },
+      "maskedPhoneNumber": "+961 71 ••• 482",
+      "serviceName": "CloudPlay Games",
+      "operator": "Cedar Mobile",
+      "subscribedAt": "2026-09-02",
+      "totalPaid": 9.9,
+      "status": "Active",
+      "serviceId": 1
+    },
+    {
+      "id": 2,
+      "maskedPhoneNumber": "+965 50 ••• 917",
+      "serviceName": "Reels Video",
+      "operator": "Gulf Connect",
+      "subscribedAt": "2026-11-11",
+      "totalPaid": 0,
+      "status": "Pending OTP",
+      "serviceId": 2
+    },
+    {
+      "id": 3,
+      "maskedPhoneNumber": "+971 55 ••• 306",
+      "serviceName": "Kids Learn",
+      "operator": "Nova Telecom",
+      "subscribedAt": "2026-06-14",
+      "totalPaid": 14.95,
+      "status": "Active",
+      "serviceId": 3
+    },
+    {
+      "id": 4,
+      "maskedPhoneNumber": "+961 3 ••• 775",
+      "serviceName": "FitDaily",
+      "operator": "Cedar Mobile",
+      "subscribedAt": "2026-10-20",
+      "totalPaid": 2.45,
+      "status": "Failed",
+      "serviceId": 4
+    },
+    {
+      "id": 5,
+      "maskedPhoneNumber": "+965 66 ••• 204",
+      "serviceName": "CloudPlay Games",
+      "operator": "Gulf Connect",
+      "subscribedAt": "2026-08-28",
+      "totalPaid": 10.89,
+      "status": "Active",
+      "serviceId": 1
+    },
+    {
+      "id": 6,
+      "maskedPhoneNumber": "+971 50 ••• 838",
+      "serviceName": "Reels Video",
+      "operator": "Nova Telecom",
+      "subscribedAt": "2026-07-03",
+      "totalPaid": 8.94,
+      "status": "Unsubscribed",
+      "serviceId": 2
+    },
+    {
+      "id": 7,
+      "maskedPhoneNumber": "+961 76 ••• 119",
+      "serviceName": "Kids Learn",
+      "operator": "Cedar Mobile",
+      "subscribedAt": "2026-09-19",
+      "totalPaid": 5.98,
+      "status": "Active",
+      "serviceId": 3
+    },
+    {
+      "id": 8,
+      "maskedPhoneNumber": "+965 99 ••• 563",
+      "serviceName": "FitDaily",
+      "operator": "Gulf Connect",
+      "subscribedAt": "2026-11-01",
+      "totalPaid": 4.9,
+      "status": "Active",
+      "serviceId": 4
+    },
+    {
+      "id": 9,
+      "maskedPhoneNumber": "+971 52 ••• 640",
+      "serviceName": "CloudPlay Games",
+      "operator": "Nova Telecom",
+      "subscribedAt": "2026-11-11",
+      "totalPaid": 0,
+      "status": "Pending OTP",
+      "serviceId": 1
+    },
+    {
+      "id": 10,
+      "maskedPhoneNumber": "+961 70 ••• 251",
+      "serviceName": "Reels Video",
+      "operator": "Cedar Mobile",
+      "subscribedAt": "2026-05-15",
+      "totalPaid": 37.25,
+      "status": "Active",
+      "serviceId": 2
+    },
+    {
+      "id": 11,
+      "maskedPhoneNumber": "+965 51 ••• 078",
+      "serviceName": "Kids Learn",
+      "operator": "Gulf Connect",
+      "subscribedAt": "2026-11-09",
+      "totalPaid": 0,
+      "status": "Failed",
+      "serviceId": 3
+    },
+    {
+      "id": 12,
+      "maskedPhoneNumber": "+971 56 ••• 913",
+      "serviceName": "FitDaily",
+      "operator": "Nova Telecom",
+      "subscribedAt": "2026-10-26",
+      "totalPaid": 7.84,
+      "status": "Active",
+      "serviceId": 4
+    },
+    {
+      "id": 13,
+      "maskedPhoneNumber": "+961 81 ••• 337",
+      "serviceName": "CloudPlay Games",
+      "operator": "Cedar Mobile",
+      "subscribedAt": "2026-04-12",
+      "totalPaid": 19.8,
+      "status": "Unsubscribed",
+      "serviceId": 1
+    },
+    {
+      "id": 14,
+      "maskedPhoneNumber": "+965 60 ••• 492",
+      "serviceName": "Reels Video",
+      "operator": "Gulf Connect",
+      "subscribedAt": "2026-09-30",
+      "totalPaid": 8.94,
+      "status": "Active",
+      "serviceId": 2
     }
   ]
 }

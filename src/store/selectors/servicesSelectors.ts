@@ -1,6 +1,6 @@
 import { createSelector } from "@reduxjs/toolkit";
 import type { RootState } from "@/store/store";
-import type { ServiceFormValues } from "@/lib/validation/service";
+import { serviceToFormValues } from "@/lib/forms/service";
 
 export const selectServices = (state: RootState) =>
   state.services.items;
@@ -41,7 +41,7 @@ export const selectFilteredServices = createSelector(
         service.provider.toLowerCase().includes(normalizedSearch);
 
       const matchesOperator =
-        operator === "all" || service.operator === operator;
+        operator === "all" || service.operatorId === operator;
 
       return matchesSearch && matchesOperator;
     });
@@ -81,25 +81,5 @@ export const selectUpdateServiceRequest = (state: RootState) =>
 
 export const selectSelectedServiceFormValues = createSelector(
   [selectSelectedService],
-  (service): ServiceFormValues | null => {
-    if (!service) {
-      return null;
-    }
-
-    return {
-      name: service.name,
-      provider: service.provider,
-      category: service.category,
-      description: service.description ?? "",
-      operator: service.operator,
-      price: service.price,
-      cycle: service.cycle,
-      trialDays: service.trialDays,
-      keyword: service.keyword,
-      shortcode: service.shortcode,
-      notificationUrl: service.notificationUrl,
-      sendWelcomeSms: service.sendWelcomeSms,
-      status: service.status,
-    };
-  },
+  (service) => service && serviceToFormValues(service),
 );

@@ -27,38 +27,47 @@ export default function Sidebar() {
       </Link>
 
       <nav aria-label="Main navigation" className="flex flex-col gap-1">
+        {[
+            { href: "/services", label: "Services", icon: Layers },
+            { href: "/subscribers", label: "Subscribers", icon: Users },
+        ].map(({ href, label, icon: Icon }) => {
+            const exact = pathname === href;
+            const active = exact || pathname.startsWith(href + "/");
+
+            return (
+                <Button
+                    key={href}
+                    asChild
+                    variant="ghost"
+                    className={`h-11 justify-start gap-3 rounded-[10px] px-3 text-[15px] hover:bg-slate-700 hover:text-white ${
+                        active
+                            ? "bg-sidebar-accent font-semibold text-white"
+                            : "text-sidebar-foreground"
+                }`}
+                >
+                    <Link
+                        href={href}
+                        aria-current={exact ? "page" : active ? "location" : undefined}
+                    >
+                        <Icon
+                            className={`size-[18px] ${active ? "text-teal-300" : ""}`}
+                            aria-hidden="true"
+                        />
+                        {label}
+                    </Link>
+                    </Button>
+                );
+        })}
+
         <Button
           asChild
           variant="ghost"
-          className="h-11 justify-start gap-3 rounded-[10px] bg-sidebar-accent px-3 text-[15px] font-semibold text-white hover:bg-slate-700 hover:text-white"
+          className="h-11 justify-start gap-3 px-3 text-[15px] hover:bg-slate-700 hover:text-white"
         >
-          <Link
-            href="/services"
-            aria-current={pathname === "/services" ? "page" : undefined}
-          >
-            <Layers className="size-[18px] text-teal-300" aria-hidden="true" />
-            Services
+          <Link href="/checkout/mobile-number">
+            <Monitor className="size-[18px]" aria-hidden="true" />
+            Checkout preview
           </Link>
-        </Button>
-
-        <Button
-          type="button"
-          variant="ghost"
-          disabled
-          className="h-11 justify-start gap-3 px-3 text-[15px]"
-        >
-          <Users className="size-[18px]" aria-hidden="true" />
-          Subscribers
-        </Button>
-
-        <Button
-          type="button"
-          variant="ghost"
-          disabled
-          className="h-11 justify-start gap-3 px-3 text-[15px]"
-        >
-          <Monitor className="size-[18px]" aria-hidden="true" />
-          Checkout preview
         </Button>
       </nav>
 

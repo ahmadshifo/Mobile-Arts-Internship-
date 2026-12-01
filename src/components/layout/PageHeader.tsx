@@ -13,6 +13,7 @@ type PageHeaderProps = {
   title: string;
   description?: string;
   breadcrumbLabel?: string;
+  breadcrumbParent?: { href: string; label: string };
   actions?: ReactNode;
 };
 
@@ -20,6 +21,7 @@ export default function PageHeader({
   title,
   description,
   breadcrumbLabel,
+  breadcrumbParent = { href: "/services", label: "Services" },
   actions,
 }: PageHeaderProps) {
   return (
@@ -29,7 +31,7 @@ export default function PageHeader({
           <BreadcrumbList>
             <BreadcrumbItem>
               <BreadcrumbLink asChild>
-                <Link href="/services">Services</Link>
+                <Link href={breadcrumbParent.href}>{breadcrumbParent.label}</Link>
               </BreadcrumbLink>
             </BreadcrumbItem>
 

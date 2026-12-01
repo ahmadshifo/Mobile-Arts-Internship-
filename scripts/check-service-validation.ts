@@ -6,7 +6,7 @@ const validService = {
   provider: "  PixelForge Studio  ",
   category: "Games",
   description: "Play games on your phone.",
-  operator: "Cedar Mobile",
+  operatorId: 42,
   price: "4.99",
   cycle: "Weekly",
   trialDays: "3",
@@ -24,6 +24,9 @@ assert.equal(parsed.provider, "PixelForge Studio");
 assert.equal(parsed.price, 4.99);
 assert.equal(parsed.trialDays, 3);
 assert.equal(parsed.shortcode, "0123");
+assert.equal(parsed.operatorId, 42);
+const payload = serviceSchema.parse({ ...validService, id: 91, subscribers: 4, createdAt: "yesterday" });
+assert.ok(!("id" in payload || "subscribers" in payload || "createdAt" in payload));
 
 console.log("PASS: valid data, trimming, and number conversion");
 
@@ -104,9 +107,19 @@ const invalidCases: {
     changes: { category: "Music" },
   },
   {
-    label: "Unsupported operator",
-    field: "operator",
-    changes: { operator: "Unknown operator" },
+    label: "Operator name instead of ID",
+    field: "operatorId",
+    changes: { operatorId: "Unknown operator" },
+  },
+  {
+    label: "Missing operator",
+    field: "operatorId",
+    changes: { operatorId: undefined },
+  },
+  {
+    label: "Invalid operator ID",
+    field: "operatorId",
+    changes: { operatorId: 0 },
   },
   {
     label: "Unsupported cycle",

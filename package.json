@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "api": "json-server --watch db.json --port 3001 --host 127.0.0.1",
+    "api": "node scripts/mock-api.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

@@ -1,35 +1,29 @@
 import { z } from "zod";
+import { BILLING_CYCLES, SERVICE_CATEGORIES, SERVICE_STATUSES } from "../constants/service";
 
 export const serviceSchema = z.object({
   name: z.string().trim().min(1, "Enter a service name."),
 
   provider: z.string().trim().min(1, "Enter the content provider."),
 
-  category: z.enum([
-    "Games",
-    "Video",
-    "Education",
-    "Health & fitness",
-    "News",
-  ]),
+  category: z.enum(SERVICE_CATEGORIES),
 
   description: z
     .string()
     .max(120, "Max 120 characters.")
     .optional(),
 
-  operator: z.enum([
-    "Cedar Mobile",
-    "Gulf Connect",
-    "Nova Telecom",
-  ]),
+  operatorId: z.number({
+    required_error: "Choose an operator.",
+    invalid_type_error: "Choose an operator.",
+  }).int("Choose an operator.").positive("Choose an operator."),
 
   price: z.coerce
     .number({ invalid_type_error: "Enter a price." })
     .gt(0, "Price must be greater than 0.")
     .max(50, "Price can’t be more than $50."),
 
-  cycle: z.enum(["Daily", "Weekly", "Monthly"]),
+  cycle: z.enum(BILLING_CYCLES),
 
   trialDays: z.coerce.number().refine(
     (value): value is 0 | 1 | 3 | 7 =>
@@ -57,7 +51,7 @@ export const serviceSchema = z.object({
 
   sendWelcomeSms: z.boolean(),
 
-  status: z.enum(["Active", "Paused"]),
+  status: z.enum(SERVICE_STATUSES),
 });
 
 export type ServiceFormValues = z.infer<typeof serviceSchema>;

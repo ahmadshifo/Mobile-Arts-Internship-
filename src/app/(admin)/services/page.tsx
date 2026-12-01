@@ -6,6 +6,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 
 import PageHeader from "@/components/layout/PageHeader";
 import { StatusSwitch } from "@/components/services/StatusSwitch";
+import { useOperators } from "@/components/services/useOperators";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,7 +38,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-import { SERVICE_OPERATORS } from "@/lib/constants/service";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   selectDeleteRequest,
@@ -60,7 +60,7 @@ import {
   deleteService,
   fetchServices,
 } from "@/store/slices/servicesSlice";
-import type { Service } from "@/types/service";
+import type { ServiceListItem } from "@/types/service";
 
 const serviceTints = [
   "bg-teal-100 text-teal-800",
@@ -72,6 +72,7 @@ const serviceTints = [
 
 export default function ServicesPage() {
   const dispatch = useAppDispatch();
+  const lookup = useOperators();
 
   const services = useAppSelector(selectFilteredServices);
   const search = useAppSelector(selectSearch);
@@ -83,7 +84,7 @@ export default function ServicesPage() {
   const requests = useAppSelector(selectServiceRequests);
 
   const [serviceToDelete, setServiceToDelete] =
-    useState<Service | null>(null);
+    useState<ServiceListItem | null>(null);
 
   const deleteRequest = useAppSelector((state) =>
     selectDeleteRequest(state, serviceToDelete?.id ?? null),
@@ -97,7 +98,7 @@ export default function ServicesPage() {
     void dispatch(fetchServices());
   }, [dispatch]);
 
-  function openDeleteDialog(service: Service) {
+  function openDeleteDialog(service: ServiceListItem) {
     dispatch(clearDeleteError(service.id));
     setServiceToDelete(service);
   }
@@ -153,9 +154,10 @@ export default function ServicesPage() {
             <Label htmlFor="operator-filter">Operator</Label>
 
             <Select
-              value={operator}
+              value={String(operator)}
+              disabled={!lookup.operators?.length}
               onValueChange={(value) =>
-                dispatch(setOperator(value as typeof operator))
+                dispatch(setOperator(value === "all" ? value : Number(value)))
               }
             >
               <SelectTrigger
@@ -168,13 +170,21 @@ export default function ServicesPage() {
               <SelectContent>
                 <SelectItem value="all">All operators</SelectItem>
 
-                {SERVICE_OPERATORS.map((operatorName) => (
-                  <SelectItem key={operatorName} value={operatorName}>
-                    {operatorName}
+                {lookup.operators?.map((item) => (
+                  <SelectItem key={item.id} value={String(item.id)}>
+                    {item.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {lookup.error && (
+              <div className="space-y-1">
+                <p role="alert" className="text-sm text-destructive">{lookup.error}</p>
+                <Button type="button" variant="outline" onClick={lookup.retry} disabled={lookup.loading}>
+                  Retry operators
+                </Button>
+              </div>
+            )}
           </div>
 
           <Button
@@ -328,7 +338,7 @@ export default function ServicesPage() {
                           </div>
                         </TableCell>
 
-                        <TableCell>{service.operator}</TableCell>
+                        <TableCell>{service.operatorName}</TableCell>
 
                         <TableCell className="font-semibold">
                           ${service.price.toFixed(2)}
@@ -420,11 +430,11 @@ export default function ServicesPage() {
               <AlertDialogTitle>Delete service?</AlertDialogTitle>
 
               <AlertDialogDescription>
-                This will permanently delete{" "}
+                This will remove{" "}
                 <span className="font-semibold">
                   {serviceToDelete?.name}
                 </span>
-                . This action cannot be undone.
+                {" "}from the services list.
               </AlertDialogDescription>
             </AlertDialogHeader>
 

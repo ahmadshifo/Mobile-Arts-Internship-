@@ -4,10 +4,10 @@ import { Switch } from "@/components/ui/switch";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectServiceIsBusy } from "@/store/selectors/servicesSelectors";
 import { toggleServiceStatus } from "@/store/slices/servicesSlice";
-import type { Service } from "@/types/service";
+import type { ServiceListItem } from "@/types/service";
 
 type StatusSwitchProps = {
-  service: Service;
+  service: ServiceListItem;
 };
 
 export function StatusSwitch({ service }: StatusSwitchProps) {
@@ -24,8 +24,11 @@ export function StatusSwitch({ service }: StatusSwitchProps) {
         disabled={isBusy}
         aria-label={`Active status for ${service.name}`}
         aria-busy={isBusy}
-        onCheckedChange={() => {
-          void dispatch(toggleServiceStatus(service.id));
+        onCheckedChange={(checked) => {
+          void dispatch(toggleServiceStatus({
+            id: service.id,
+            status: checked ? "Active" : "Paused",
+          }));
         }}
       />
 

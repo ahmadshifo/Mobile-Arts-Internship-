@@ -99,9 +99,10 @@ export default function EditServicePage() {
   async function handleUpdate(values: ServiceFormValues) {
     setSavedId(null);
 
-    await dispatch(updateService({ id, values })).unwrap();
+    const saved = await dispatch(updateService({ id, values })).unwrap();
 
-    setSavedId(id);
+    setSavedId(saved.id);
+    return saved;
   }
 
   function openDeleteDialog() {
@@ -339,8 +340,7 @@ export default function EditServicePage() {
               <AlertDialogTitle>Delete service?</AlertDialogTitle>
 
               <AlertDialogDescription>
-                This will permanently delete {service.name}.
-                This action cannot be undone.
+                This will remove {service.name} from the services list.
               </AlertDialogDescription>
             </AlertDialogHeader>
 

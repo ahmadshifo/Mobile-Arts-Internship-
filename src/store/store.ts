@@ -9,6 +9,8 @@ import uiReducer, {
   addToast,
   removeToast,
 } from "./slices/uiSlice";
+import subscribersReducer from "./subscribersSlice";
+import subscriberFiltersReducer from "./slices/subscriberFiltersSlice";
 
 export const makeStore = () => {
   const toastListener = createListenerMiddleware();
@@ -35,6 +37,8 @@ export const makeStore = () => {
   return configureStore({
     reducer: {
       services: servicesReducer,
+      subscribers: subscribersReducer,
+      subscriberFilters: subscriberFiltersReducer,
       filters: filtersReducer,
       ui: uiReducer,
     },

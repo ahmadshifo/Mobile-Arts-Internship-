@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { ServicePreviewCard } from "@/components/services/ServicePreviewCard";
+import { useOperators } from "@/components/services/useOperators";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -36,15 +37,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 
 import {
   BILLING_CYCLES,
   SERVICE_CATEGORIES,
-  SERVICE_OPERATORS,
   TRIAL_DAYS,
 } from "@/lib/constants/service";
-import { serviceDefaultValues } from "@/lib/forms/service";
+import { serviceDefaultValues, serviceToFormValues } from "@/lib/forms/service";
+import type { Operator, Service } from "@/types/service";
 import {
   serviceSchema,
   type ServiceFormInput,
@@ -55,7 +57,7 @@ type ServiceFormProps = {
   mode?: "create" | "edit";
   initialValues?: ServiceFormValues;
   submitLabel?: string;
-  onSubmit: (values: ServiceFormValues) => void | Promise<void>;
+  onSubmit: (values: ServiceFormValues) => Promise<Service>;
 };
 
 const detailFields = [
@@ -71,12 +73,39 @@ const detailFields = [
   },
 ] as const;
 
-export function ServiceForm({
+export function ServiceForm(props: ServiceFormProps) {
+  const { operators, error, loading, retry } = useOperators();
+  const lookupMessage = error ?? (operators?.length === 0
+    ? "No operators are available to assign to a service."
+    : null);
+
+  return (
+    <>
+      {lookupMessage && (
+        <Card>
+          <CardContent className="space-y-4 p-6">
+            <p role="alert">{lookupMessage}</p>
+            <Button type="button" variant="outline" onClick={retry} disabled={loading}>
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+      {operators && operators.length > 0 && <ServiceEditor {...props} operators={operators} />}
+      {!operators && !lookupMessage && (
+        <Skeleton className="h-48 w-full" role="status" aria-label="Loading operators" />
+      )}
+    </>
+  );
+}
+
+function ServiceEditor({
   mode = "create",
   initialValues,
   submitLabel,
   onSubmit,
-}: ServiceFormProps) {
+  operators,
+}: ServiceFormProps & { operators: Operator[] }) {
   const router = useRouter();
 
   const form = useForm<
@@ -85,12 +114,16 @@ export function ServiceForm({
     ServiceFormValues
   >({
     resolver: zodResolver(serviceSchema),
-    defaultValues: initialValues ?? serviceDefaultValues,
+    defaultValues: initialValues ?? {
+      ...serviceDefaultValues,
+      operatorId: operators[0].id,
+    },
     mode: "onSubmit",
     reValidateMode: "onChange",
   });
 
-  const values = form.watch();
+  const values = useWatch({ control: form.control, compute: (fields) => fields });
+  const selectedOperator = operators.find((operator) => operator.id === values.operatorId);
 
   const { errors, isDirty, isSubmitting, submitCount } =
     form.formState;
@@ -99,10 +132,10 @@ export function ServiceForm({
 
   async function handleValidSubmit(data: ServiceFormValues) {
     try {
-      await onSubmit(data);
+      const saved = await onSubmit(data);
 
       if (mode === "edit") {
-        form.reset(data);
+        form.reset(serviceToFormValues(saved));
       }
     } catch (error) {
       form.setError("root.server", {
@@ -255,14 +288,14 @@ export function ServiceForm({
                 <CardContent className="space-y-5">
                   <FormField
                     control={form.control}
-                    name="operator"
+                    name="operatorId"
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Operator</FormLabel>
 
                         <Select
-                          value={field.value}
-                          onValueChange={field.onChange}
+                          value={String(field.value)}
+                          onValueChange={(id) => field.onChange(Number(id))}
                           disabled={isSubmitting}
                         >
                           <FormControl>
@@ -276,12 +309,12 @@ export function ServiceForm({
                           </FormControl>
 
                           <SelectContent>
-                            {SERVICE_OPERATORS.map((operator) => (
+                            {operators.map((operator) => (
                               <SelectItem
-                                key={operator}
-                                value={operator}
+                                key={operator.id}
+                                value={String(operator.id)}
                               >
-                                {operator}
+                                {operator.name}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -613,7 +646,7 @@ export function ServiceForm({
             </div>
           </div>
 
-          <ServicePreviewCard values={values} />
+          <ServicePreviewCard values={values} operatorName={selectedOperator?.name} />
         </div>
       </form>
     </Form>

@@ -1,9 +1,8 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { ServiceOperator } from "@/types/service";
 
 type FiltersState = {
   search: string;
-  operator: ServiceOperator | "all";
+  operator: number | "all";
 };
 
 const initialState: FiltersState = {

@@ -4,6 +4,7 @@ import {
   type PayloadAction,
 } from "@reduxjs/toolkit";
 import {
+  getOperators,
   getServiceById,
   getServices,
   patchServiceStatus,
@@ -11,22 +12,21 @@ import {
   putService,
   removeService,
 } from "@/lib/api/services";
-import {
-  serviceSchema,
-  type ServiceFormValues,
-} from "@/lib/validation/service";
+import type { ServiceFormValues } from "@/lib/validation/service";
 import { resetFilters } from "@/store/slices/filtersSlice";
 import { addToast } from "@/store/slices/uiSlice";
-import type { Service } from "@/types/service";
+import type { Operator, Service, ServiceListItem, ServiceStatus } from "@/types/service";
 import type { RequestState } from "@/types/request";
 
 type ServicesState = {
-  items: Service[];
+  items: ServiceListItem[];
+  operators: Operator[] | null;
   selectedService: Service | null;
   detailsId: number | null;
   detailsRequestId: string | null;
   hasLoaded: boolean;
   requests: {
+    fetchOperators: RequestState;
     fetchServices: RequestState;
     fetchServiceById: RequestState;
     createService: RequestState;
@@ -38,11 +38,13 @@ type ServicesState = {
 
 const initialState: ServicesState = {
   items: [],
+  operators: null,
   selectedService: null,
   detailsId: null,
   detailsRequestId: null,
   hasLoaded: false,
   requests: {
+    fetchOperators: { loading: false, error: null },
     fetchServices: { loading: false, error: null },
     fetchServiceById: { loading: false, error: null },
     createService: { loading: false, error: null },
@@ -52,27 +54,30 @@ const initialState: ServicesState = {
   },
 };
 
-export const fetchServices = createAsyncThunk<
-  Service[],
-  void,
-  {
-    state: { services: ServicesState };
-    rejectValue: string;
-  }
->(
+type ServiceThunkConfig = {
+  state: { services: ServicesState };
+  rejectValue: string;
+};
+
+export const fetchOperators = createAsyncThunk<Operator[], void, ServiceThunkConfig>(
+  "services/fetchOperators",
+  async (_, { rejectWithValue, signal }) => {
+    try {
+      return await getOperators(signal);
+    } catch (error) {
+      return rejectWithValue(getRequestError(error, "Unable to load operators."));
+    }
+  },
+  { condition: (_, { getState }) => !getState().services.requests.fetchOperators.loading },
+);
+
+export const fetchServices = createAsyncThunk<ServiceListItem[], void, ServiceThunkConfig>(
   "services/fetchServices",
   async (_, { rejectWithValue, signal }) => {
     try {
       return await getServices(signal);
     } catch (error) {
-      const message =
-        error instanceof TypeError
-          ? "Cannot reach the API. Check that json-server is running."
-          : error instanceof Error
-            ? error.message
-            : "Unable to load services. Please try again.";
-
-      return rejectWithValue(message);
+      return rejectWithValue(getRequestError(error, "Unable to load services. Please try again."));
     }
   },
   {
@@ -82,14 +87,9 @@ export const fetchServices = createAsyncThunk<
   },
 );
 
-type ServiceThunkConfig = {
-  state: { services: ServicesState };
-  rejectValue: string;
-};
-
 function getRequestError(error: unknown, fallback: string): string {
   if (error instanceof TypeError) {
-    return "Cannot reach the API. Check that json-server is running.";
+    return "Cannot reach the .NET API. Check that it is running and try again.";
   }
 
   return error instanceof Error ? error.message : fallback;
@@ -97,24 +97,13 @@ function getRequestError(error: unknown, fallback: string): string {
 
 export const toggleServiceStatus = createAsyncThunk<
   Service,
-  number,
+  { id: number; status: ServiceStatus },
   ServiceThunkConfig
 >(
   "services/toggleServiceStatus",
-  async (id, { getState, dispatch, rejectWithValue }) => {
+  async ({ id, status }, { dispatch, rejectWithValue }) => {
     try {
-      const service = getState().services.items.find(
-        (item) => item.id === id,
-      );
-
-      if (!service) {
-        throw new Error("Service not found.");
-      }
-
-      const nextStatus =
-        service.status === "Active" ? "Paused" : "Active";
-
-      const updatedService = await patchServiceStatus(id, nextStatus);
+      const updatedService = await patchServiceStatus(id, status);
 
       dispatch(
         addToast({
@@ -136,7 +125,7 @@ export const toggleServiceStatus = createAsyncThunk<
     }
   },
   {
-    condition: (id, { getState }) => {
+    condition: ({ id }, { getState }) => {
       const requests = getState().services.requests;
 
       return (
@@ -193,19 +182,7 @@ export const createService = createAsyncThunk<
   "services/createService",
   async (values, { dispatch, rejectWithValue }) => {
     try {
-      const validation = serviceSchema.safeParse(values);
-
-      if (!validation.success) {
-        throw new Error("Please correct the service details.");
-      }
-
-      const newService: Omit<Service, "id"> = {
-        ...validation.data,
-        subscribers: 0,
-        createdAt: new Date().toISOString(),
-      };
-
-      const savedService = await postService(newService);
+      const savedService = await postService(values);
 
       dispatch(resetFilters());
 
@@ -264,26 +241,7 @@ export const updateService = createAsyncThunk<
   "services/updateService",
   async ({ id, values }, { dispatch, rejectWithValue }) => {
     try {
-      const validation = serviceSchema.safeParse(values);
-
-      if (!validation.success) {
-        throw new Error("Please correct the service details.");
-      }
-
-      const existingService = await getServiceById(id);
-
-      if (!existingService) {
-        throw new Error("This service no longer exists.");
-      }
-
-      const updatedService: Service = {
-        ...existingService,
-        ...validation.data,
-        description: validation.data.description ?? "",
-        id,
-      };
-
-      const savedService = await putService(id, updatedService);
+      const savedService = await putService(id, values);
 
       dispatch(
         addToast({
@@ -331,6 +289,19 @@ const servicesSlice = createSlice({
     },
   extraReducers: (builder) => {
     builder
+      .addCase(fetchOperators.pending, (state) => {
+        state.requests.fetchOperators = { loading: true, error: null };
+      })
+      .addCase(fetchOperators.fulfilled, (state, action) => {
+        state.operators = action.payload;
+        state.requests.fetchOperators = { loading: false, error: null };
+      })
+      .addCase(fetchOperators.rejected, (state, action) => {
+        state.requests.fetchOperators = {
+          loading: false,
+          error: action.payload ?? "Unable to load operators.",
+        };
+      })
       .addCase(fetchServiceById.pending, (state, action) => {
         state.selectedService = null;
         state.detailsId = action.meta.arg;
@@ -437,7 +408,7 @@ const servicesSlice = createSlice({
       });
       builder
   .addCase(toggleServiceStatus.pending, (state, action) => {
-    state.requests.toggleServiceStatus[action.meta.arg] = {
+    state.requests.toggleServiceStatus[action.meta.arg.id] = {
       loading: true,
       error: null,
     };
@@ -457,13 +428,13 @@ const servicesSlice = createSlice({
       state.selectedService = updatedService;
     }
 
-    state.requests.toggleServiceStatus[action.meta.arg] = {
+    state.requests.toggleServiceStatus[action.meta.arg.id] = {
       loading: false,
       error: null,
     };
   })
   .addCase(toggleServiceStatus.rejected, (state, action) => {
-    state.requests.toggleServiceStatus[action.meta.arg] = {
+    state.requests.toggleServiceStatus[action.meta.arg.id] = {
       loading: false,
       error: action.payload ?? "Unable to update status.",
     };

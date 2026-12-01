@@ -1,14 +1,15 @@
 import {
   serviceSchema,
   type ServiceFormInput,
+  type ServiceFormValues,
 } from "@/lib/validation/service";
+import type { Service } from "@/types/service";
 
-export const serviceDefaultValues: ServiceFormInput = {
+export const serviceDefaultValues: Omit<ServiceFormInput, "operatorId"> = {
   name: "",
   provider: "",
   category: "Games",
   description: "",
-  operator: "Cedar Mobile",
   price: 0,
   cycle: "Weekly",
   trialDays: 0,
@@ -18,6 +19,24 @@ export const serviceDefaultValues: ServiceFormInput = {
   sendWelcomeSms: true,
   status: "Active",
 };
+
+export function serviceToFormValues(service: Service): ServiceFormValues {
+  return {
+    name: service.name,
+    provider: service.provider,
+    category: service.category,
+    description: service.description ?? "",
+    operatorId: service.operatorId,
+    price: service.price,
+    cycle: service.cycle,
+    trialDays: service.trialDays,
+    keyword: service.keyword,
+    shortcode: service.shortcode,
+    notificationUrl: service.notificationUrl,
+    sendWelcomeSms: service.sendWelcomeSms,
+    status: service.status,
+  };
+}
 
 const checklistSections: {
   label: string;
@@ -29,7 +48,7 @@ const checklistSections: {
   },
   {
     label: "Operator and pricing",
-    fields: ["operator", "price", "cycle", "trialDays"],
+    fields: ["operatorId", "price", "cycle", "trialDays"],
   },
   {
     label: "Carrier billing settings",

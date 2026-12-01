@@ -6,12 +6,6 @@ export const SERVICE_CATEGORIES = [
   "News",
 ] as const;
 
-export const SERVICE_OPERATORS = [
-  "Cedar Mobile",
-  "Gulf Connect",
-  "Nova Telecom",
-] as const;
-
 export const BILLING_CYCLES = [
   "Daily",
   "Weekly",

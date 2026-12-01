@@ -1,150 +1,109 @@
-import type { Service } from "@/types/service";
+import { serviceSchema, type ServiceFormValues } from "@/lib/validation/service";
+import type { Operator, Service, ServiceListItem, ServiceStatus } from "@/types/service";
+import { dotnetApiUrl } from "./urls";
 
-export async function getServices(
-  signal?: AbortSignal,
-): Promise<Service[]> {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+type ServicePage = {
+  items: ServiceListItem[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+};
 
-  if (!apiUrl) {
-    throw new Error("The API URL is missing. Check .env.local.");
-  }
+type ProblemDetails = {
+  title?: string;
+  detail?: string;
+  errors?: Record<string, string[]>;
+};
 
-  const response = await fetch(`${apiUrl}/services`, {
-    signal,
-    cache: "no-store",
-  });
+async function checkResponse(response: Response): Promise<void> {
+  if (response.ok) return;
 
-  if (!response.ok) {
-    throw new Error(
-      `Unable to load services. Server returned ${response.status}.`,
+  if (response.status < 500 && response.headers.get("content-type")?.includes("json")) {
+    const problem: ProblemDetails | null = await response.json().catch(() => null);
+    const messages = Object.entries(problem?.errors ?? {}).flatMap(([field, errors]) =>
+      errors.map((message) => field ? `${field}: ${message}` : message),
     );
+    const detail = messages.join(" ") || problem?.detail || problem?.title;
+    if (detail) throw new Error(detail);
   }
 
-  const services: Service[] = await response.json();
-
-  return services;
+  throw new Error(`The .NET API returned HTTP ${response.status}.`);
 }
-export async function patchServiceStatus(
-  id: number,
-  status: Service["status"],
-): Promise<Service> {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
 
-  if (!apiUrl) {
-    throw new Error("The API URL is missing. Check .env.local.");
-  }
-
-  const response = await fetch(`${apiUrl}/services/${id}`, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ status }),
-  });
-
-  if (!response.ok) {
-    throw new Error(
-      `Unable to update status. Server returned ${response.status}.`,
-    );
-  }
-
+async function readResponse<T>(response: Response): Promise<T> {
+  await checkResponse(response);
   return response.json();
+}
+
+export async function getOperators(signal?: AbortSignal): Promise<Operator[]> {
+  const response = await fetch(`${dotnetApiUrl}/operators`, { cache: "no-store", signal });
+  return readResponse(response);
+}
+
+export async function getServices(signal?: AbortSignal): Promise<ServiceListItem[]> {
+  const services: ServiceListItem[] = [];
+  let totalCount: number | undefined;
+
+  for (let page = 1; ; page++) {
+    const response = await fetch(`${dotnetApiUrl}/services?page=${page}`, {
+      cache: "no-store",
+      signal,
+    });
+    const result = await readResponse<ServicePage>(response);
+    if (result.page !== page || !Number.isInteger(result.pageSize) || result.pageSize < 1 ||
+        !Number.isInteger(result.totalCount) || result.totalCount < 0 || !Array.isArray(result.items)) {
+      throw new Error("The .NET API returned an invalid services page.");
+    }
+
+    totalCount ??= result.totalCount;
+    const expectedItems = Math.min(result.pageSize, totalCount - services.length);
+    if (result.totalCount !== totalCount || result.items.length !== expectedItems) {
+      throw new Error("The service list changed while loading. Please retry.");
+    }
+    services.push(...result.items);
+    if (services.length === totalCount) return services;
+  }
+}
+
+export async function getServiceById(id: number, signal?: AbortSignal): Promise<Service | null> {
+  const response = await fetch(`${dotnetApiUrl}/services/${id}`, { cache: "no-store", signal });
+  if (response.status === 404) return null;
+  return readResponse(response);
+}
+
+async function writeService(
+  path: string,
+  method: "POST" | "PUT" | "PATCH",
+  payload: ServiceFormValues | { status: ServiceStatus },
+): Promise<Service> {
+  const response = await fetch(`${dotnetApiUrl}/services${path}`, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return readResponse(response);
+}
+
+// The schema selects only the fields accepted by CreateServiceRequest and UpdateServiceRequest.
+function servicePayload(values: ServiceFormValues): ServiceFormValues {
+  const parsed = serviceSchema.safeParse(values);
+  if (!parsed.success) throw new Error(parsed.error.issues.map((issue) => issue.message).join(" "));
+  return parsed.data;
+}
+
+export function postService(values: ServiceFormValues) {
+  return writeService("", "POST", servicePayload(values));
+}
+
+export function putService(id: number, values: ServiceFormValues) {
+  return writeService(`/${id}`, "PUT", servicePayload(values));
+}
+
+export function patchServiceStatus(id: number, status: ServiceStatus) {
+  return writeService(`/${id}/status`, "PATCH", { status });
 }
 
 export async function removeService(id: number): Promise<void> {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-
-  if (!apiUrl) {
-    throw new Error("The API URL is missing. Check .env.local.");
-  }
-
-  const response = await fetch(`${apiUrl}/services/${id}`, {
-    method: "DELETE",
-  });
-
-  if (!response.ok) {
-    throw new Error(
-      `Unable to delete service. Server returned ${response.status}.`,
-    );
-  }
-}
-export async function postService(
-  data: Omit<Service, "id">,
-): Promise<Service> {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-
-  if (!apiUrl) {
-    throw new Error("The API URL is missing. Check .env.local.");
-  }
-
-  const response = await fetch(`${apiUrl}/services`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(data),
-  });
-
-  if (!response.ok) {
-    throw new Error(
-      `Unable to create service. Server returned ${response.status}.`,
-    );
-  }
-
-  return response.json();
-}
-
-export async function getServiceById(
-  id: number,
-  signal?: AbortSignal,
-): Promise<Service | null> {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-
-  if (!apiUrl) {
-    throw new Error("The API URL is missing. Check .env.local.");
-  }
-
-  const response = await fetch(`${apiUrl}/services/${id}`, {
-    signal,
-    cache: "no-store",
-  });
-
-  if (response.status === 404) {
-    return null;
-  }
-
-  if (!response.ok) {
-    throw new Error(
-      `Unable to load service. Server returned ${response.status}.`,
-    );
-  }
-
-  return response.json();
-}
-
-export async function putService(
-  id: number,
-  data: Service,
-): Promise<Service> {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-
-  if (!apiUrl) {
-    throw new Error("The API URL is missing. Check .env.local.");
-  }
-
-  const response = await fetch(`${apiUrl}/services/${id}`, {
-    method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(data),
-  });
-
-  if (!response.ok) {
-    throw new Error(
-      `Unable to update service. Server returned ${response.status}.`,
-    );
-  }
-
-  return response.json();
+  const response = await fetch(`${dotnetApiUrl}/services/${id}`, { method: "DELETE" });
+  await checkResponse(response);
 }
