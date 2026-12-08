@@ -54,6 +54,17 @@ public sealed class ServiceRepository(MobiBoxDbContext db) : IServiceRepository
         await db.Services.AddAsync(service, ct);
     }
 
+    public void StampChangedService(Service service, Guid actorId)
+    {
+        var entry = db.Entry(service);
+        if (entry.State != EntityState.Modified) return;
+
+        var updater = entry.Property(s => s.UpdatedBy);
+        updater.CurrentValue = actorId;
+        // Include the actor in the same UPDATE even if a concurrent writer changed the previous actor.
+        updater.IsModified = true;
+    }
+
     public Task<bool> CommandExistsAsync(int operatorId, string keyword, string shortcode,
         int? excludingServiceId, CancellationToken ct)
     {

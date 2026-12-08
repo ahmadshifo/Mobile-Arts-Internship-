@@ -1,0 +1,7 @@
+{
+  "name": "mobibox-auth05-browser-check",
+  "private": true,
+  "devDependencies": {
+    "playwright-core": "1.65.0"
+  }
+}

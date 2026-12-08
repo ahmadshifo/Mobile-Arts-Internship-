@@ -12,6 +12,7 @@ Task<Service?> GetByIdAsync(int id, CancellationToken ct);
 // Keep the row tracked for PUT, status changes and soft deletion.
 Task<Service?> GetForUpdateAsync(int id, CancellationToken ct);
 Task AddAsync(Service service, CancellationToken ct);
+void StampChangedService(Service service, Guid actorId);
 
 // Include deleted rows. On edit, exclude only the service being edited.
 Task<bool> CommandExistsAsync(int operatorId, string keyword, string shortcode,

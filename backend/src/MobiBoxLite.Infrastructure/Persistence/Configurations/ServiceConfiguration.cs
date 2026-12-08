@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using MobiBoxLite.Domain.Entities;
 using MobiBoxLite.Domain.Enums;
+using MobiBoxLite.Infrastructure.Identity;
 
 namespace MobiBoxLite.Infrastructure.Persistence.Configurations;
 
@@ -48,7 +49,16 @@ internal sealed class ServiceConfiguration : IEntityTypeConfiguration<Service>
             .HasConversion<string>().HasColumnType("enum('Active','Paused')");
         builder.Property(s => s.SubscriberCount).HasColumnName("subscriber_count").HasDefaultValue(0);
         builder.Property(s => s.CreatedAt).HasColumnName("created_at").HasColumnType("datetime(6)");
+        builder.Property(s => s.CreatedBy).HasColumnName("created_by_user_id").HasStaffIdentifierType();
+        builder.Property(s => s.UpdatedBy).HasColumnName("updated_by_user_id").HasStaffIdentifierType();
         builder.Property(s => s.DeletedAt).HasColumnName("deleted_at").HasColumnType("datetime(6)");
+
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(s => s.CreatedBy)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_services_created_by_user");
+        builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(s => s.UpdatedBy)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_services_updated_by_user");
+        builder.HasIndex(s => s.CreatedBy).HasDatabaseName("ix_services_created_by_user");
+        builder.HasIndex(s => s.UpdatedBy).HasDatabaseName("ix_services_updated_by_user");
 
         builder.HasIndex(s => new { s.OperatorId, s.Keyword, s.Shortcode })
             .IsUnique().HasDatabaseName("ux_services_operator_keyword_shortcode");

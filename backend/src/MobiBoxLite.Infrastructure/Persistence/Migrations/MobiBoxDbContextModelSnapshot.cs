@@ -23,6 +23,251 @@ namespace MobiBoxLite.Infrastructure.Persistence.Migrations
             MySqlModelBuilderExtensions.HasCharSet(modelBuilder, "utf8mb4");
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)")
+                        .UseCollation("ascii_bin");
+
+                    MySqlPropertyBuilderExtensions.HasCharSet(b.Property<Guid>("Id"), "ascii");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("RoleNameIndex");
+
+                    b.ToTable("AspNetRoles", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClaimType")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("ClaimValue")
+                        .HasColumnType("longtext");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("char(36)")
+                        .UseCollation("ascii_bin");
+
+                    MySqlPropertyBuilderExtensions.HasCharSet(b.Property<Guid>("RoleId"), "ascii");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("AspNetRoleClaims", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClaimType")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("ClaimValue")
+                        .HasColumnType("longtext");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)")
+                        .UseCollation("ascii_bin");
+
+                    MySqlPropertyBuilderExtensions.HasCharSet(b.Property<Guid>("UserId"), "ascii");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AspNetUserClaims", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
+                {
+                    b.Property<string>("LoginProvider")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("ProviderKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("ProviderDisplayName")
+                        .HasColumnType("longtext");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)")
+                        .UseCollation("ascii_bin");
+
+                    MySqlPropertyBuilderExtensions.HasCharSet(b.Property<Guid>("UserId"), "ascii");
+
+                    b.HasKey("LoginProvider", "ProviderKey");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AspNetUserLogins", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)")
+                        .UseCollation("ascii_bin");
+
+                    MySqlPropertyBuilderExtensions.HasCharSet(b.Property<Guid>("UserId"), "ascii");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("char(36)")
+                        .UseCollation("ascii_bin");
+
+                    MySqlPropertyBuilderExtensions.HasCharSet(b.Property<Guid>("RoleId"), "ascii");
+
+                    b.HasKey("UserId", "RoleId");
+
+                    b.HasIndex("RoleId");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("AspNetUserRoles", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)")
+                        .UseCollation("ascii_bin");
+
+                    MySqlPropertyBuilderExtensions.HasCharSet(b.Property<Guid>("UserId"), "ascii");
+
+                    b.Property<string>("LoginProvider")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<string>("Value")
+                        .HasColumnType("longtext");
+
+                    b.HasKey("UserId", "LoginProvider", "Name");
+
+                    b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("MobiBoxLite.Domain.Entities.Charge", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("charge_id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("AmountUsd")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)")
+                        .HasColumnName("amount_usd");
+
+                    b.Property<string>("BillingOperationKey")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("billing_operation_key");
+
+                    b.Property<DateTime?>("BillingPeriodAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("billing_period_at");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("failure_reason");
+
+                    b.Property<bool>("IsRetry")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_retry");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("enum('Payment','Refund')")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<int?>("OriginalChargeId")
+                        .HasColumnType("int")
+                        .HasColumnName("original_charge_id");
+
+                    b.Property<string>("ProviderReference")
+                        .HasMaxLength(160)
+                        .HasColumnType("varchar(160)")
+                        .HasColumnName("provider_reference");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasColumnType("enum('Pending','Succeeded','Failed')")
+                        .HasColumnName("result");
+
+                    b.Property<string>("StarterTransactionId")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("starter_transaction_id");
+
+                    b.Property<int>("SubscriptionId")
+                        .HasColumnType("int")
+                        .HasColumnName("subscription_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BillingOperationKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_charges_billing_operation");
+
+                    b.HasIndex("OriginalChargeId");
+
+                    b.HasIndex("StarterTransactionId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_charges_starter_transaction");
+
+                    b.HasIndex("SubscriptionId");
+
+                    b.ToTable("charges", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_charges_amount", "(kind = 'Payment' AND amount_usd >= 0) OR (kind = 'Refund' AND amount_usd <= 0)");
+                        });
+                });
+
             modelBuilder.Entity("MobiBoxLite.Domain.Entities.Operator", b =>
                 {
                     b.Property<int>("Id")
@@ -64,6 +309,148 @@ namespace MobiBoxLite.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MobiBoxLite.Domain.Entities.OtpChallenge", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("challenge_id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("int")
+                        .HasColumnName("attempt_count");
+
+                    b.Property<string>("BillingCycle")
+                        .IsRequired()
+                        .HasColumnType("enum('Daily','Weekly','Monthly')")
+                        .HasColumnName("billing_cycle");
+
+                    b.Property<int>("BillingOperatorId")
+                        .HasColumnType("int")
+                        .HasColumnName("billing_operator_id");
+
+                    b.Property<string>("CancellationKeyword")
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)")
+                        .HasColumnName("cancellation_keyword");
+
+                    b.Property<string>("CancellationShortcode")
+                        .HasMaxLength(6)
+                        .HasColumnType("varchar(6)")
+                        .HasColumnName("cancellation_shortcode");
+
+                    b.Property<byte[]>("CodeVerifier")
+                        .HasColumnType("varbinary(128)")
+                        .HasColumnName("code_verifier");
+
+                    b.Property<DateTime>("ConsentedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("consented_at");
+
+                    b.Property<DateTime?>("ConsumedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTime?>("InvalidatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("invalidated_at");
+
+                    b.Property<Guid?>("LastVerifyRequestId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("last_verify_request_id");
+
+                    b.Property<string>("OfferVersion")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("offer_version");
+
+                    b.Property<string>("PhoneE164")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)")
+                        .HasColumnName("phone_e164");
+
+                    b.Property<decimal>("PriceUsd")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)")
+                        .HasColumnName("price_usd");
+
+                    b.Property<string>("ProviderReference")
+                        .HasMaxLength(160)
+                        .HasColumnType("varchar(160)")
+                        .HasColumnName("provider_reference");
+
+                    b.Property<DateTime>("ResendAfter")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("resend_after");
+
+                    b.Property<int>("SendCount")
+                        .HasColumnType("int")
+                        .HasColumnName("send_count");
+
+                    b.Property<int>("ServiceId")
+                        .HasColumnType("int")
+                        .HasColumnName("service_id");
+
+                    b.Property<byte[]>("SessionDigest")
+                        .IsRequired()
+                        .HasColumnType("binary(32)")
+                        .HasColumnName("session_digest");
+
+                    b.Property<byte[]>("SmsEnvelope")
+                        .HasColumnType("varbinary(512)")
+                        .HasColumnName("sms_envelope");
+
+                    b.Property<Guid?>("StartRequestId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("start_request_id");
+
+                    b.Property<int?>("SubscriptionId")
+                        .HasColumnType("int")
+                        .HasColumnName("subscription_id");
+
+                    b.Property<string>("TermsVersion")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("terms_version");
+
+                    b.Property<int>("TrialDays")
+                        .HasColumnType("int")
+                        .HasColumnName("trial_days");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BillingOperatorId");
+
+                    b.HasIndex("ServiceId");
+
+                    b.HasIndex("SessionDigest")
+                        .HasDatabaseName("ix_otp_session_digest");
+
+                    b.HasIndex("StartRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_checkout_start_request");
+
+                    b.HasIndex("SubscriptionId");
+
+                    b.ToTable("otp_challenges", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_otp_counts", "send_count >= 0 AND attempt_count >= 0");
+                        });
+                });
+
             modelBuilder.Entity("MobiBoxLite.Domain.Entities.Service", b =>
                 {
                     b.Property<int>("Id")
@@ -81,6 +468,13 @@ namespace MobiBoxLite.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("created_by_user_id")
+                        .UseCollation("ascii_bin");
+
+                    MySqlPropertyBuilderExtensions.HasCharSet(b.Property<Guid?>("CreatedBy"), "ascii");
 
                     b.Property<string>("Cycle")
                         .IsRequired()
@@ -151,7 +545,20 @@ namespace MobiBoxLite.Infrastructure.Persistence.Migrations
                         .HasColumnType("tinyint")
                         .HasColumnName("trial_days");
 
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("updated_by_user_id")
+                        .UseCollation("ascii_bin");
+
+                    MySqlPropertyBuilderExtensions.HasCharSet(b.Property<Guid?>("UpdatedBy"), "ascii");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_services_created_by_user");
+
+                    b.HasIndex("UpdatedBy")
+                        .HasDatabaseName("ix_services_updated_by_user");
 
                     b.HasIndex("OperatorId", "Keyword", "Shortcode")
                         .IsUnique()
@@ -268,8 +675,465 @@ namespace MobiBoxLite.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MobiBoxLite.Domain.Entities.Subscriber", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("subscriber_id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("MaskedPhone")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)")
+                        .HasColumnName("masked_phone");
+
+                    b.Property<string>("PhoneE164")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)")
+                        .HasColumnName("phone_e164");
+
+                    b.Property<DateTime?>("PhoneVerifiedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("phone_verified_at");
+
+                    b.Property<int?>("StarterSubscriberId")
+                        .HasColumnType("int")
+                        .HasColumnName("starter_subscriber_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PhoneE164")
+                        .IsUnique()
+                        .HasDatabaseName("ux_subscribers_phone");
+
+                    b.HasIndex("StarterSubscriberId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_subscribers_starter");
+
+                    b.ToTable("subscribers", (string)null);
+                });
+
+            modelBuilder.Entity("MobiBoxLite.Domain.Entities.Subscription", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("subscription_id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BillingCountry")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("billing_country");
+
+                    b.Property<string>("BillingCycle")
+                        .HasColumnType("enum('Daily','Weekly','Monthly')")
+                        .HasColumnName("billing_cycle");
+
+                    b.Property<int>("BillingOperatorId")
+                        .HasColumnType("int")
+                        .HasColumnName("billing_operator_id");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("cancellation_reason");
+
+                    b.Property<Guid?>("CancellationRequestId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("cancellation_request_id");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<string>("CancelledBy")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("cancelled_by");
+
+                    b.Property<int?>("CancelledWithRefundOfChargeId")
+                        .HasColumnType("int")
+                        .HasColumnName("cancelled_with_refund_of_charge_id");
+
+                    b.Property<string>("Channel")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("channel");
+
+                    b.Property<DateTime?>("ConsentedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("consented_at");
+
+                    b.Property<bool>("CountedInCatalog")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false)
+                        .HasColumnName("counted_in_catalog");
+
+                    b.Property<string>("LegacyActivityJson")
+                        .HasColumnType("json")
+                        .HasColumnName("legacy_activity");
+
+                    b.Property<int?>("LegacyDaysSubscribed")
+                        .HasColumnType("int")
+                        .HasColumnName("legacy_days_subscribed");
+
+                    b.Property<DateTime?>("NextRenewalAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("next_renewal_at");
+
+                    b.Property<string>("OfferVersion")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("offer_version");
+
+                    b.Property<int?>("OpeningFailedCharges")
+                        .HasColumnType("int")
+                        .HasColumnName("opening_failed_charges");
+
+                    b.Property<decimal>("OpeningPaidUsd")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("opening_paid_usd");
+
+                    b.Property<int?>("OpeningSuccessfulCharges")
+                        .HasColumnType("int")
+                        .HasColumnName("opening_successful_charges");
+
+                    b.Property<decimal?>("PriceUsd")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)")
+                        .HasColumnName("price_usd");
+
+                    b.Property<int>("ServiceId")
+                        .HasColumnType("int")
+                        .HasColumnName("service_id");
+
+                    b.Property<string>("ServiceNameAtEnrollment")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("service_name_at_enrollment");
+
+                    b.Property<int?>("StarterEnrollmentId")
+                        .HasColumnType("int")
+                        .HasColumnName("starter_enrollment_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("enum('Active','PendingOtp','Failed','Unsubscribed')")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("SubscribedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("subscribed_at");
+
+                    b.Property<int>("SubscriberId")
+                        .HasColumnType("int")
+                        .HasColumnName("subscriber_id");
+
+                    b.Property<string>("SubscriptionCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("subscription_code");
+
+                    b.Property<string>("TermsVersion")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)")
+                        .HasColumnName("terms_version");
+
+                    b.Property<int?>("TrialDays")
+                        .HasColumnType("int")
+                        .HasColumnName("trial_days");
+
+                    b.Property<DateTime?>("TrialEndsAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("trial_ends_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BillingOperatorId");
+
+                    b.HasIndex("ServiceId");
+
+                    b.HasIndex("StarterEnrollmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_subscriptions_starter");
+
+                    b.HasIndex("SubscriberId");
+
+                    b.HasIndex("SubscriptionCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_subscriptions_code");
+
+                    b.HasIndex("Status", "NextRenewalAt")
+                        .HasDatabaseName("ix_subscriptions_billing_due");
+
+                    b.ToTable("subscriptions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_subscriptions_opening", "opening_paid_usd >= 0 AND opening_successful_charges >= 0 AND opening_failed_charges >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("MobiBoxLite.Infrastructure.Identity.ApplicationUser", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)")
+                        .UseCollation("ascii_bin");
+
+                    MySqlPropertyBuilderExtensions.HasCharSet(b.Property<Guid>("Id"), "ascii");
+
+                    b.Property<int>("AccessFailedCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<bool>("EmailConfirmed")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("varchar(160)");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime?>("LastLoginAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("LockoutEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTimeOffset?>("LockoutEnd")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("MustChangePassword")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("NormalizedEmail")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<string>("NormalizedUserName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)")
+                        .UseCollation("utf8mb4_0900_bin");
+
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("PhoneNumber")
+                        .HasColumnType("longtext");
+
+                    b.Property<bool>("PhoneNumberConfirmed")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("SecurityStamp")
+                        .HasColumnType("longtext");
+
+                    b.Property<bool>("TwoFactorEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("UserName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedEmail")
+                        .IsUnique()
+                        .HasDatabaseName("EmailIndex");
+
+                    b.HasIndex("NormalizedUserName")
+                        .IsUnique()
+                        .HasDatabaseName("UserNameIndex");
+
+                    b.ToTable("AspNetUsers", (string)null);
+                });
+
+            modelBuilder.Entity("MobiBoxLite.Infrastructure.Identity.StaffRefreshToken", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime?>("ConsumedAtUtc")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("consumed_at_utc");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<int>("Generation")
+                        .HasColumnType("int")
+                        .HasColumnName("generation");
+
+                    b.Property<DateTime>("IssuedAtUtc")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("issued_at_utc");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("revoked_at_utc");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("session_id")
+                        .UseCollation("ascii_bin");
+
+                    MySqlPropertyBuilderExtensions.HasCharSet(b.Property<Guid>("SessionId"), "ascii");
+
+                    b.Property<byte[]>("TokenDigest")
+                        .IsRequired()
+                        .HasColumnType("binary(32)")
+                        .HasColumnName("token_digest");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("user_id")
+                        .UseCollation("ascii_bin");
+
+                    MySqlPropertyBuilderExtensions.HasCharSet(b.Property<Guid>("UserId"), "ascii");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenDigest")
+                        .IsUnique()
+                        .HasDatabaseName("ux_staff_refresh_token_digest");
+
+                    b.HasIndex("UserId", "SessionId", "Generation")
+                        .IsUnique()
+                        .HasDatabaseName("ux_staff_refresh_session_generation");
+
+                    b.ToTable("staff_refresh_tokens", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_staff_refresh_expiry", "expires_at_utc > issued_at_utc");
+
+                            t.HasCheckConstraint("ck_staff_refresh_generation", "generation >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
+                {
+                    b.HasOne("MobiBoxLite.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
+                {
+                    b.HasOne("MobiBoxLite.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MobiBoxLite.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
+                {
+                    b.HasOne("MobiBoxLite.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MobiBoxLite.Domain.Entities.Charge", b =>
+                {
+                    b.HasOne("MobiBoxLite.Domain.Entities.Charge", null)
+                        .WithMany()
+                        .HasForeignKey("OriginalChargeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_charges_original");
+
+                    b.HasOne("MobiBoxLite.Domain.Entities.Subscription", null)
+                        .WithMany("Charges")
+                        .HasForeignKey("SubscriptionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_charges_subscriptions");
+                });
+
+            modelBuilder.Entity("MobiBoxLite.Domain.Entities.OtpChallenge", b =>
+                {
+                    b.HasOne("MobiBoxLite.Domain.Entities.Operator", null)
+                        .WithMany()
+                        .HasForeignKey("BillingOperatorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_otp_billing_operators");
+
+                    b.HasOne("MobiBoxLite.Domain.Entities.Service", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_otp_services");
+
+                    b.HasOne("MobiBoxLite.Domain.Entities.Subscription", null)
+                        .WithMany()
+                        .HasForeignKey("SubscriptionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_otp_subscriptions");
+                });
+
             modelBuilder.Entity("MobiBoxLite.Domain.Entities.Service", b =>
                 {
+                    b.HasOne("MobiBoxLite.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_services_created_by_user");
+
                     b.HasOne("MobiBoxLite.Domain.Entities.Operator", "Operator")
                         .WithMany("Services")
                         .HasForeignKey("OperatorId")
@@ -277,12 +1141,59 @@ namespace MobiBoxLite.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_services_operators");
 
+                    b.HasOne("MobiBoxLite.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_services_updated_by_user");
+
                     b.Navigation("Operator");
+                });
+
+            modelBuilder.Entity("MobiBoxLite.Domain.Entities.Subscription", b =>
+                {
+                    b.HasOne("MobiBoxLite.Domain.Entities.Operator", null)
+                        .WithMany()
+                        .HasForeignKey("BillingOperatorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_subscriptions_billing_operators");
+
+                    b.HasOne("MobiBoxLite.Domain.Entities.Service", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_subscriptions_services");
+
+                    b.HasOne("MobiBoxLite.Domain.Entities.Subscriber", "Subscriber")
+                        .WithMany()
+                        .HasForeignKey("SubscriberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_subscriptions_subscribers");
+
+                    b.Navigation("Subscriber");
+                });
+
+            modelBuilder.Entity("MobiBoxLite.Infrastructure.Identity.StaffRefreshToken", b =>
+                {
+                    b.HasOne("MobiBoxLite.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_staff_refresh_users");
                 });
 
             modelBuilder.Entity("MobiBoxLite.Domain.Entities.Operator", b =>
                 {
                     b.Navigation("Services");
+                });
+
+            modelBuilder.Entity("MobiBoxLite.Domain.Entities.Subscription", b =>
+                {
+                    b.Navigation("Charges");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,4 +1,5 @@
 using FluentValidation;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,16 +8,20 @@ using MobiBoxLite.Application.Contracts;
 using MobiBoxLite.Application.Interfaces;
 using MobiBoxLite.Domain.Exceptions;
 using MobiBoxLite.Infrastructure;
+using MobiBoxLite.Infrastructure.Identity;
 using MobiBoxLite.Infrastructure.Persistence;
 
 if (args.Length != 1 || string.IsNullOrWhiteSpace(args[0]))
     throw new ArgumentException("Pass the API project's UserSecretsId.");
 
-var config = new ConfigurationBuilder().AddUserSecrets(args[0]).Build();
+var config = new ConfigurationBuilder().AddUserSecrets(args[0]).AddEnvironmentVariables().Build();
 var connection = config.GetConnectionString("MobiBox")
     ?? throw new InvalidOperationException("Set ConnectionStrings:MobiBox in the API's user secrets.");
 
 var registrations = new ServiceCollection();
+var actor = new CheckUser();
+registrations.AddLogging();
+registrations.AddSingleton<ICurrentUserService>(actor);
 registrations.AddInfrastructure(connection);
 registrations.AddServiceManagement();
 await using var provider = registrations.BuildServiceProvider();
@@ -34,6 +39,10 @@ var edit = Request<UpdateServiceRequest>(1);
 
 await using (var tx = await db.Database.BeginTransactionAsync(ct))
 {
+    var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var staff = new ApplicationUser { Id = actor.User.Id, Email = actor.User.Email,
+        UserName = actor.User.Id.ToString("N"), FullName = actor.User.FullName };
+    Check((await users.CreateAsync(staff)).Succeeded, "create transactional audit actor");
     var invalid = await Expect<ValidationException>(() => manager.CreateAsync(create with { Price = 0m }, ct));
     Check(invalid.Errors.Any(e => e.PropertyName == "price" && e.ErrorMessage == "Price must be greater than 0."),
         "price message");
@@ -119,4 +128,10 @@ static async Task<TException> Expect<TException>(Func<Task> action) where TExcep
 static void Check(bool ok, string description)
 {
     if (!ok) throw new InvalidOperationException("Check failed: " + description);
+}
+
+sealed class CheckUser : ICurrentUserService
+{
+    public StaffProfile User { get; } = new(Guid.NewGuid(), $"be08-{Guid.NewGuid():N}@example.test", "BE08", StaffRoles.Editor, false);
+    public Guid SessionId { get; } = Guid.NewGuid();
 }

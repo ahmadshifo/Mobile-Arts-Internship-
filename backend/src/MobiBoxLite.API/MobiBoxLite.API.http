@@ -1,6 +1,262 @@
-@MobiBoxLite.API_HostAddress = http://localhost:5284
+# Run in order with httpYac and its cookie jar enabled.
+# Use a local review schema and synthetic credentials. The environment variables
+# hold JSON-encoded credentials and a new test email. See backend/README.md.
+@api = https://localhost:7264
+@origin = http://localhost:3000
+@adminCredentials = {{$processEnv MOBIBOX_HTTP_ADMIN_JSON}}
+@testEmail = {{$processEnv MOBIBOX_HTTP_TEST_EMAIL}}
+@initialPassword = {{$processEnv MOBIBOX_HTTP_INITIAL_PASSWORD_JSON}}
+@newPassword = {{$processEnv MOBIBOX_HTTP_NEW_PASSWORD_JSON}}
 
-GET {{MobiBoxLite.API_HostAddress}}/weatherforecast/
-Accept: application/json
+### Users requires a bearer token (401)
+GET {{api}}/api/users
 
-###
+?? status == 401
+
+### Admin login (200 and refresh cookie)
+# @name adminLogin
+POST {{api}}/api/auth/login
+Origin: {{origin}}
+Content-Type: application/json
+
+{{adminCredentials}}
+
+?? status == 200
+
+### Current Admin profile (200)
+GET {{api}}/api/auth/me
+Authorization: Bearer {{adminLogin.accessToken}}
+
+?? status == 200
+
+### Refresh (200 and a replacement cookie)
+# @name adminRefresh
+POST {{api}}/api/auth/refresh
+Origin: {{origin}}
+
+?? status == 200
+
+### Logout (204 and an expired cookie)
+POST {{api}}/api/auth/logout
+Origin: {{origin}}
+Authorization: Bearer {{adminRefresh.accessToken}}
+
+?? status == 204
+
+### Refresh after logout (401)
+POST {{api}}/api/auth/refresh
+Origin: {{origin}}
+
+?? status == 401
+
+### Fresh Admin session for staff management (200)
+# @name adminSignIn
+POST {{api}}/api/auth/login
+Origin: {{origin}}
+Content-Type: application/json
+
+{{adminCredentials}}
+
+?? status == 200
+
+### List staff (200)
+GET {{api}}/api/users
+Authorization: Bearer {{adminSignIn.accessToken}}
+
+?? status == 200
+
+### Create an Editor (201, enabled and requires a password change)
+# @name createStaff
+POST {{api}}/api/users
+Authorization: Bearer {{adminSignIn.accessToken}}
+Content-Type: application/json
+
+{
+  "email": "{{testEmail}}",
+  "fullName": "AUTH-07 Test Editor",
+  "initialPassword": {{initialPassword}},
+  "role": "Editor"
+}
+
+?? status == 201
+?? body isEnabled isTrue
+?? body mustChangePassword isTrue
+?? body role == Editor
+
+### Create with the same email (409)
+POST {{api}}/api/users
+Authorization: Bearer {{adminSignIn.accessToken}}
+Content-Type: application/json
+
+{
+  "email": "{{testEmail}}",
+  "fullName": "Duplicate Staff Check",
+  "initialPassword": {{initialPassword}},
+  "role": "Viewer"
+}
+
+?? status == 409
+
+### Attempt to remove your own Admin role (403)
+PUT {{api}}/api/users/{{adminSignIn.user.id}}/role
+Authorization: Bearer {{adminSignIn.accessToken}}
+Content-Type: application/json
+
+{ "role": "Viewer" }
+
+?? status == 403
+
+### Attempt to disable your own Admin account (403)
+PATCH {{api}}/api/users/{{adminSignIn.user.id}}/status
+Authorization: Bearer {{adminSignIn.accessToken}}
+Content-Type: application/json
+
+{ "isEnabled": false }
+
+?? status == 403
+
+### Reject an unsupported role (400)
+PUT {{api}}/api/users/{{createStaff.id}}/role
+Authorization: Bearer {{adminSignIn.accessToken}}
+Content-Type: application/json
+
+{ "role": "Owner" }
+
+?? status == 400
+
+### First Editor login (200 with mustChangePassword true)
+# @name firstSignIn
+POST {{api}}/api/auth/login
+Origin: {{origin}}
+Content-Type: application/json
+
+{ "email": "{{testEmail}}", "password": {{initialPassword}} }
+
+?? status == 200
+?? body user.mustChangePassword isTrue
+
+### Restricted Editor cannot read Services (403)
+GET {{api}}/api/services
+Authorization: Bearer {{firstSignIn.accessToken}}
+
+?? status == 403
+
+### Change the Editor password and revoke the restricted refresh session (204)
+POST {{api}}/api/auth/change-password
+Origin: {{origin}}
+Authorization: Bearer {{firstSignIn.accessToken}}
+Content-Type: application/json
+
+{ "currentPassword": {{initialPassword}}, "newPassword": {{newPassword}} }
+
+?? status == 204
+
+### Fresh Editor login (200 with mustChangePassword false)
+# @name editorSignIn
+POST {{api}}/api/auth/login
+Origin: {{origin}}
+Content-Type: application/json
+
+{ "email": "{{testEmail}}", "password": {{newPassword}} }
+
+?? status == 200
+?? body user.mustChangePassword isFalse
+
+### Editor can read Services (200)
+GET {{api}}/api/services
+Authorization: Bearer {{editorSignIn.accessToken}}
+
+?? status == 200
+
+### Editor cannot manage staff (403)
+GET {{api}}/api/users
+Authorization: Bearer {{editorSignIn.accessToken}}
+
+?? status == 403
+
+### Admin changes the other user's role to Viewer (200)
+PUT {{api}}/api/users/{{createStaff.id}}/role
+Authorization: Bearer {{adminSignIn.accessToken}}
+Content-Type: application/json
+
+{ "role": "Viewer" }
+
+?? status == 200
+
+### Previously issued access token still says Editor (200)
+GET {{api}}/api/auth/me
+Authorization: Bearer {{editorSignIn.accessToken}}
+
+?? status == 200
+?? body role == Editor
+
+### Refresh as the test user (200 with current role Viewer)
+# @name staffRefresh
+POST {{api}}/api/auth/refresh
+Origin: {{origin}}
+
+?? status == 200
+?? body user.role == Viewer
+
+### Viewer can read Services (200)
+GET {{api}}/api/services
+Authorization: Bearer {{staffRefresh.accessToken}}
+
+?? status == 200
+
+### Viewer cannot manage staff (403)
+GET {{api}}/api/users
+Authorization: Bearer {{staffRefresh.accessToken}}
+
+?? status == 403
+
+### Admin disables the test user (200)
+PATCH {{api}}/api/users/{{createStaff.id}}/status
+Authorization: Bearer {{adminSignIn.accessToken}}
+Content-Type: application/json
+
+{ "isEnabled": false }
+
+?? status == 200
+?? body isEnabled isFalse
+
+### Disabled test user cannot refresh (401)
+POST {{api}}/api/auth/refresh
+Origin: {{origin}}
+
+?? status == 401
+
+### Disabled test user cannot log in (401 with the generic error)
+POST {{api}}/api/auth/login
+Origin: {{origin}}
+Content-Type: application/json
+
+{ "email": "{{testEmail}}", "password": {{newPassword}} }
+
+?? status == 401
+
+### Admin re-enables the test user (200)
+PATCH {{api}}/api/users/{{createStaff.id}}/status
+Authorization: Bearer {{adminSignIn.accessToken}}
+Content-Type: application/json
+
+{ "isEnabled": true }
+
+?? status == 200
+?? body isEnabled isTrue
+
+### Old refresh cookie stays revoked (401)
+POST {{api}}/api/auth/refresh
+Origin: {{origin}}
+
+?? status == 401
+
+### Re-enabled test user can sign in as Viewer (200)
+POST {{api}}/api/auth/login
+Origin: {{origin}}
+Content-Type: application/json
+
+{ "email": "{{testEmail}}", "password": {{newPassword}} }
+
+?? status == 200
+?? body user.role == Viewer

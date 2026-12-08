@@ -1,10 +1,15 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MobiBoxLite.API.Configuration;
 using MobiBoxLite.Application.Contracts;
 using MobiBoxLite.Application.Interfaces;
 
 namespace MobiBoxLite.API.Controllers;
 
 [ApiController]
+[Authorize(Policy = StaffAuthorization.CanViewServices)]
+[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
 [Route("api/services")]
 public sealed class ServicesController(IServiceManager manager) : ControllerBase
 {
@@ -30,6 +35,7 @@ public sealed class ServicesController(IServiceManager manager) : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = StaffAuthorization.CanEditServices)]
     [ProducesResponseType<ServiceDto>(StatusCodes.Status201Created)]
     public async Task<ActionResult<ServiceDto>> Create(
         [FromBody] CreateServiceRequest request, CancellationToken ct)
@@ -39,6 +45,7 @@ public sealed class ServicesController(IServiceManager manager) : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Policy = StaffAuthorization.CanEditServices)]
     [ProducesResponseType<ServiceDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<ServiceDto>> Update(
         [FromRoute] int id, [FromBody] UpdateServiceRequest request, CancellationToken ct)
@@ -47,6 +54,7 @@ public sealed class ServicesController(IServiceManager manager) : ControllerBase
     }
 
     [HttpPatch("{id:int}/status")]
+    [Authorize(Policy = StaffAuthorization.CanEditServices)]
     [ProducesResponseType<ServiceDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<ServiceDto>> UpdateStatus(
         [FromRoute] int id, [FromBody] UpdateStatusRequest request, CancellationToken ct)
@@ -55,6 +63,7 @@ public sealed class ServicesController(IServiceManager manager) : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
+    [Authorize(Policy = StaffAuthorization.CanDeleteServices)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete([FromRoute] int id, CancellationToken ct)
     {

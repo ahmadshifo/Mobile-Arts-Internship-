@@ -25,6 +25,8 @@ public sealed class Service
 
     public int SubscriberCount { get; init; }
     public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
+    public Guid? CreatedBy { get; init; }
+    public Guid? UpdatedBy { get; set; }
     public DateTime? DeletedAt { get; private set; }
 
     public void SoftDelete()

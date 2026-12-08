@@ -9,8 +9,10 @@ public static class ServiceMappings
 public static OperatorDto ToDto(this Operator op) => new(op.Id, op.Name);
 
 // Request mappings are called after successful validation.
-public static Service ToEntity(this CreateServiceRequest r) => new()
+public static Service ToEntity(this CreateServiceRequest r, Guid actorId) => new()
 {
+    CreatedBy = actorId,
+    UpdatedBy = actorId,
     Name = r.Name!.Trim(),
     Provider = r.Provider!.Trim(),
     Category = ServiceLabels.Categories[r.Category!],

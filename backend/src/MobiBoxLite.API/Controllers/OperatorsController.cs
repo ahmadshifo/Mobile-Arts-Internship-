@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MobiBoxLite.API.Configuration;
 using MobiBoxLite.Application.Contracts;
 using MobiBoxLite.Application.Interfaces;
 using MobiBoxLite.Application.Mapping;
@@ -6,6 +8,9 @@ using MobiBoxLite.Application.Mapping;
 namespace MobiBoxLite.API.Controllers;
 
 [ApiController]
+[Authorize(Policy = StaffAuthorization.CanViewServices)]
+[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
 [Route("api/operators")]
 public sealed class OperatorsController(IOperatorRepository operators) : ControllerBase
 {

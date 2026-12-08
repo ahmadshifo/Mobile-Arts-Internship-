@@ -1,32 +1,93 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection;
+using MobiBoxLite.Application.Interfaces;
+using MobiBoxLite.Application.Services;
 using MobiBoxLite.API.Configuration;
 using MobiBoxLite.Infrastructure;
+using MobiBoxLite.Infrastructure.Persistence;
+using MobiBoxLite.Infrastructure.Persistence.Development;
 using Scalar.AspNetCore;
 
-var builder = WebApplication.CreateBuilder(args);
+var seedDevelopment = args.FirstOrDefault() == "seed-development";
+var readSms = args.FirstOrDefault() == "read-development-sms";
+var runBilling = args.FirstOrDefault() == "run-development-billing";
+var builder = WebApplication.CreateBuilder(seedDevelopment || readSms || runBilling ? [] : args);
+builder.Services.AddDataProtection().SetApplicationName("MobiBoxLite.Checkout");
+if (builder.Environment.IsDevelopment())
+    builder.Services.AddSingleton<ICheckoutSms, DevelopmentSmsInbox>();
+else
+    builder.Services.AddSingleton<ICheckoutSms, UnavailableCheckoutSms>();
 var connectionString = builder.Configuration.GetConnectionString("MobiBox")
     ?? throw new InvalidOperationException("Set ConnectionStrings:MobiBox for the API project.");
-
 builder.Services.AddInfrastructure(connectionString);
+if (readSms)
+{
+    if (!builder.Environment.IsDevelopment() || args.Length != 2)
+        throw new InvalidOperationException("Use read-development-sms <E.164 phone> in Development.");
+    using var tool = builder.Build();
+    using var scope = tool.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<MobiBoxDbContext>();
+    var envelope = await db.OtpChallenges.AsNoTracking().Where(c => c.PhoneE164 == args[1] && c.StartRequestId != null)
+        .OrderByDescending(c => c.ResendAfter).ThenByDescending(c => c.Id)
+        .Select(c => c.SmsEnvelope).FirstOrDefaultAsync();
+    var inbox = (DevelopmentSmsInbox)tool.Services.GetRequiredService<ICheckoutSms>();
+    Console.WriteLine(inbox.Read(args[1], envelope));
+    return;
+}
+if (seedDevelopment)
+{
+    if (!builder.Environment.IsDevelopment() || args.Length != 2 || !File.Exists(args[1]))
+        throw new InvalidOperationException("Use seed-development <path-to-subscribers.seed.json> in Development.");
+
+    var added = 0;
+    builder.Services.ConfigureDbContext<MobiBoxDbContext>(options => options.UseSeeding((context, _) =>
+        added = DevelopmentEnrollmentSeed.Import((MobiBoxDbContext)context, args[1])));
+    using var setup = builder.Build();
+    using var scope = setup.Services.CreateScope();
+    var database = scope.ServiceProvider.GetRequiredService<MobiBoxDbContext>().Database;
+    database.Migrate();
+    Console.WriteLine($"Development import added {added} starter enrollments.");
+    return;
+}
+
 builder.Services.AddServiceManagement();
+builder.Services.AddSubscriptionManagement();
+builder.Services.AddStaffAuthorization();
+if (runBilling && (!builder.Environment.IsDevelopment() || args.Length > 2))
+    throw new InvalidOperationException("Use run-development-billing [utc-date-time] in Development.");
+if (!runBilling)
+    builder.Services.AddHostedService<StaffIdentityStartup>();
+builder.Services.AddBilling(builder.Environment, builder.Configuration, runBilling, runBilling ? args.ElementAtOrDefault(1) : null);
+builder.Services.AddScoped<ICheckoutManager, CheckoutManager>();
 builder.Services.AddServiceHttp(builder.Configuration);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
+if (runBilling)
+{
+    await using var billingApp = app;
+    await using var scope = app.Services.CreateAsyncScope();
+    var count = await scope.ServiceProvider.GetRequiredService<BillingManager>().RunDueAsync(CancellationToken.None);
+    Console.WriteLine($"Development billing recorded {count} payment attempts.");
+    return;
+}
+
 app.UseExceptionHandler();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
-    app.MapScalarApiReference();
+    app.MapOpenApi().RequireAuthorization(StaffAuthorization.CanManageUsers);
+    app.MapScalarApiReference().RequireAuthorization(StaffAuthorization.CanManageUsers);
 }
 
 app.UseHttpsRedirection();
 app.UseRouting();
 app.UseCors(ServiceHttpConfiguration.NextJsCorsPolicy);
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

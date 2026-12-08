@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace MobiBoxLite.Domain.Entities;
 
 public sealed class Operator

@@ -24,7 +24,9 @@ SendWelcomeSms = false, Status = "Active"
 };
 var valid = await create.ValidateAsync(good, ct);
 Check(valid.IsValid, valid.ToString());
-var entity = good.ToEntity();
+var creator = Guid.NewGuid();
+var entity = good.ToEntity(creator);
+Check(entity.CreatedBy == creator && entity.UpdatedBy == creator, "Create audit actor");
 Check(entity.Name == "CloudPlay Games" && entity.Provider == "PixelForge Studio", "Trim at mapping");
 Check(entity.Category == ServiceCategory.HealthAndFitness && entity.Shortcode == "0123", "Category + shortcode");
 Check(entity.SubscriberCount == 0 && entity.DeletedAt is null, "New service defaults");

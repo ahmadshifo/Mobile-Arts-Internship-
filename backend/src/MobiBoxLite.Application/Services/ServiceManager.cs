@@ -10,6 +10,7 @@ namespace MobiBoxLite.Application.Services;
 public sealed class ServiceManager(
     IServiceRepository services,
     IUnitOfWork unitOfWork,
+    ICurrentUserService currentUser,
     IValidator<ServiceListQuery> listValidator,
     IValidator<CreateServiceRequest> createValidator,
     IValidator<UpdateServiceRequest> updateValidator,
@@ -34,7 +35,7 @@ public sealed class ServiceManager(
         await createValidator.ValidateAndThrowAsync(request, ct);
         await EnsureCommandAvailableAsync(request, null, ct);
 
-        var service = request.ToEntity();
+        var service = request.ToEntity(currentUser.User.Id);
         await services.AddAsync(service, ct);
         await unitOfWork.SaveChangesAsync(ct);
         return await GetByIdAsync(service.Id, ct);
@@ -47,7 +48,7 @@ public sealed class ServiceManager(
         await EnsureCommandAvailableAsync(request, id, ct);
 
         request.ApplyTo(service);
-        await unitOfWork.SaveChangesAsync(ct);
+        await SaveStaffChangeAsync(service, ct);
         return await GetByIdAsync(id, ct);
     }
 
@@ -57,7 +58,7 @@ public sealed class ServiceManager(
         await statusValidator.ValidateAndThrowAsync(request, ct);
 
         service.Status = request.ToStatus();
-        await unitOfWork.SaveChangesAsync(ct);
+        await SaveStaffChangeAsync(service, ct);
         return await GetByIdAsync(id, ct);
     }
 
@@ -65,7 +66,13 @@ public sealed class ServiceManager(
     {
         var service = await GetForUpdateAsync(id, ct);
         service.SoftDelete();
-        await unitOfWork.SaveChangesAsync(ct);
+        await SaveStaffChangeAsync(service, ct);
+    }
+
+    private Task SaveStaffChangeAsync(Service service, CancellationToken ct)
+    {
+        services.StampChangedService(service, currentUser.User.Id);
+        return unitOfWork.SaveChangesAsync(ct);
     }
 
     private async Task<Service> GetForUpdateAsync(int id, CancellationToken ct) =>
