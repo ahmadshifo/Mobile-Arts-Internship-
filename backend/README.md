@@ -5,6 +5,7 @@ The backend targets .NET 10 LTS. This internship build uses Pomelo 9.0.0 with EF
 The API reads its MySQL connection from `ConnectionStrings:MobiBox`. For a new local install, start MySQL and set the connection in .NET user secrets from the repository root. Use a MySQL account with permissions to use the local database and apply migrations.
 
 ```powershell
+if ((Get-Service MySQL84).Status -ne 'Running') { Start-Service MySQL84 }
 $project = '.\backend\src\MobiBoxLite.API'
 $mysqlUser = Read-Host 'MySQL user'
 $mysqlPassword = Read-Host 'MySQL password' -AsSecureString
@@ -34,22 +35,47 @@ Pop-Location
 
 `AddStaffIdentity` adds the staff and refresh tables and the nullable Services audit fields. After migrating, configure `Auth:BootstrapAdmin:Email`, `Auth:BootstrapAdmin:FullName`, and `Auth:BootstrapAdmin:Password` for the API. Use .NET user secrets for local development. On startup the API seeds the Admin, Editor, and Viewer roles. It provisions the configured Admin once when the staff store is empty. Starts with all three settings omitted seed the roles and leave the first Admin pending. Later restarts preserve the existing account and password.
 
-Staff access tokens use the configured `Jwt:Issuer`, `Jwt:Audience`, and `Jwt:AccessTokenMinutes` (15). Supply `Jwt:SigningKey` through the API's development user secrets or deployment secret configuration. For a new development key, run this once from the repository root.
+Use the following settings for a fresh local install. The issuer and audience identify staff tokens for this app. The API requires an access lifetime of **15 minutes** and a refresh lifetime of **7 days**.
+
+| Setting | Local value or placeholder |
+|---|---|
+| `Jwt:Issuer` | `MobiBoxLite` |
+| `Jwt:Audience` | `MobiBoxLite.Staff` |
+| `Jwt:AccessTokenMinutes` | `15` |
+| `Jwt:RefreshTokenDays` | `7` |
+| `Jwt:SigningKey` | `<generated base64 key with at least 32 random bytes>` |
+| `Auth:BootstrapAdmin:Email` | `<first Admin email>` |
+| `Auth:BootstrapAdmin:FullName` | `<first Admin name>` |
+| `Auth:BootstrapAdmin:Password` | `<first Admin password>` |
+
+Run this once from the repository root to generate the key and save the settings in .NET user secrets. Use at least eight characters, uppercase, lowercase, and a number for the first Admin password. Deployment uses the corresponding settings in secret configuration.
 
 ```powershell
+$project = '.\backend\src\MobiBoxLite.API'
+$bootstrap = Get-Credential -Message 'First staff Admin email and password'
+$bootstrapName = Read-Host 'First staff Admin full name'
 $key = New-Object byte[] 32
 $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
 $rng.GetBytes($key)
 $rng.Dispose()
-@{ 'Jwt:SigningKey' = [Convert]::ToBase64String($key) } | ConvertTo-Json -Compress | dotnet user-secrets set --project .\backend\src\MobiBoxLite.API
-Remove-Variable key
+@{
+    'Jwt:Issuer' = 'MobiBoxLite'
+    'Jwt:Audience' = 'MobiBoxLite.Staff'
+    'Jwt:AccessTokenMinutes' = '15'
+    'Jwt:RefreshTokenDays' = '7'
+    'Jwt:SigningKey' = [Convert]::ToBase64String($key)
+    'Auth:BootstrapAdmin:Email' = $bootstrap.UserName
+    'Auth:BootstrapAdmin:FullName' = $bootstrapName
+    'Auth:BootstrapAdmin:Password' = $bootstrap.GetNetworkCredential().Password
+} | ConvertTo-Json -Compress | dotnet user-secrets set --project $project
+Remove-Variable key, bootstrap, bootstrapName
 ```
 
 With the local MySQL connection configured, `dotnet run --project .\backend\checks\AUTH04` exercises login, lockout, password change, and staff route restrictions over HTTP. It creates and removes its own test schema and generates temporary test credentials.
 
 ## Staff refresh and logout
 
-For local browser development use `http://localhost:3000` or `http://localhost:3002` for the frontend and `http://localhost:5284` for the API. Use the same hostname and scheme on both ports. For an HTTPS setup, run both apps on HTTPS and add the exact HTTPS frontend origin to `Cors:FrontendOrigins`. Production staff session requests require HTTPS.
+For local browser development use `http://localhost:3000` or `http://localhost:3002` for the frontend and `http://localhost:5284` for the API. These frontend origins are configured in `appsettings.Development.json`. The API returns the exact allowed origin and `Access-Control-Allow-Credentials: true`. Use the same hostname and scheme on both ports. For an HTTPS setup, run both apps on HTTPS and set the exact frontend origin in `Cors:FrontendOrigins`, for example `Cors:FrontendOrigins:0` in user secrets. Production staff session requests require HTTPS.
 
 - Send login, refresh, password change, and logout from an allowed origin. Browser calls use `credentials: "include"`. PowerShell clients must supply the allowed `Origin` explicitly.
 - `POST /api/auth/login` and `POST /api/auth/refresh` return `{ accessToken, expiresAt, user }`. Refresh takes an empty body. The host-only `MobiBox.StaffRefresh` cookie uses `/api/auth`, `Secure`, `HttpOnly`, and `SameSite=Strict`. Each successful rotation starts a new seven-day window. The API rejects an expired, consumed, or revoked credential with 401.
@@ -65,6 +91,7 @@ From the repository root, install the test driver once with `npm.cmd ci --prefix
 | Create or edit a service, activate or pause it | Editor, Admin |
 | Soft-delete a service | Admin |
 | Unsubscribe a customer, including an eligible refund | Admin |
+| List and create staff, change a role, enable or disable another staff account | Admin |
 | Open development OpenAPI or Scalar | Admin |
 
 The API requires a staff bearer token by default. A missing or expired token receives 401. A valid token without the required permission receives 403. Both responses use Problem Details. Restricted staff can read their own profile, change their password and sign out. Login and cookie-based refresh are public staff-auth entry points. Customer Checkout uses its own session throughout, including verification and receipt access.
@@ -88,7 +115,7 @@ After completing the initial password change, an Admin can list and create staff
 
 Run `dotnet run --project .\backend\checks\AUTH07` from the repository root with local MySQL running. The check migrates its own disposable schema, exercises the four staff routes and their session effects, and removes the schema when finished.
 
-The [API requests](src/MobiBoxLite.API/MobiBoxLite.API.http) use httpYac to carry cookies, tokens, and user IDs between steps and check the responses. Use a local review schema with a synthetic bootstrap Admin. Start the API with the `https` launch profile and a trusted local development certificate so the client's cookie jar can send the Secure cookie.
+The [API requests](src/MobiBoxLite.API/MobiBoxLite.API.http) use httpYac to carry cookies, tokens, and user IDs between steps and check the responses. Use a local review schema with a synthetic bootstrap Admin. Start the API with the `https` launch profile and trust its local development certificate so the client's cookie jar can send the Secure cookie. The client command below uses the trusted OS certificate store.
 
 ```powershell
 dotnet dev-certs https --trust
@@ -99,15 +126,24 @@ In a separate PowerShell window at the repository root, set the request variable
 
 ```powershell
 $reviewAdmin = Get-Credential -Message 'Local review Admin email and password'
+$env:MOBIBOX_HTTP_API = 'https://localhost:7264'
+$env:NODE_USE_SYSTEM_CA = '1'
 $env:MOBIBOX_HTTP_ADMIN_JSON = @{ email = $reviewAdmin.UserName; password = $reviewAdmin.GetNetworkCredential().Password } | ConvertTo-Json -Compress
 $env:MOBIBOX_HTTP_TEST_EMAIL = 'auth07-' + [Guid]::NewGuid().ToString('N') + '@example.test'
 $env:MOBIBOX_HTTP_INITIAL_PASSWORD_JSON = ConvertTo-Json -Compress ('Aa1' + [Guid]::NewGuid().ToString('N'))
 $env:MOBIBOX_HTTP_NEW_PASSWORD_JSON = ConvertTo-Json -Compress ('Aa1' + [Guid]::NewGuid().ToString('N'))
 Remove-Variable reviewAdmin
-npx.cmd --yes httpyac@6.16.7 send backend/src/MobiBoxLite.API/MobiBoxLite.API.http --all --output short --output-failed short
+npx.cmd --yes httpyac@6.16.7 send backend/src/MobiBoxLite.API/MobiBoxLite.API.http --all --output none --output-failed none
 ```
 
-Expect a `201` for the Editor creation, `403` for each forbidden self-change, and a `200` with the stored Viewer role after re-enabling the other user and signing in again.
+Expect exit code 0, with assertions for Editor creation, both forbidden self-changes, first-login password change, refresh rotation, role changes, and disabled login. Close the request shell when finished. The [acceptance report](docs/auth-12-acceptance.md) lists the automated commands and results.
+
+## Verify staff access and sessions on Windows
+
+1. Start both apps against a review schema and open `http://localhost:3002/users` as the seeded Admin. Create an Editor and a Viewer. In a private window, sign in with an initial password, complete **Password change required**, and sign in again with the new password.
+2. As Viewer, open Services and Subscribers, then visit `/services/new` and `/users` directly. Expect **Access denied** on both routes. As Editor, confirm the service edit and status controls appear. As Admin, confirm Delete and the eligible unsubscribe and refund controls appear.
+3. While signed in, reload Services. Expect the session to restore. After 15 minutes, open Subscribers to trigger renewal. Use **Log out**, then Back and reload. Both should require sign-in. Public Checkout should still open independently.
+4. As Admin, change the review user's role and have them reload. The new role applies after refresh. Disable the review user, then check that their next refresh and fresh login are refused. Previously issued access tokens keep their permissions until expiry.
 
 ## Subscriber and checkout development data
 
@@ -131,6 +167,15 @@ dotnet run --project $project -c Release --no-launch-profile -- seed-development
 Repeat the last command. An empty review schema yields **14 added** on the first run and **0 added** on the second. Close the review shell when finished. If the frontend has its own checkout, point `$fixture` at its original `subscribers.seed.json`.
 
 In MySQL Workbench, double-click the review schema, open the read-only verification script, and run all statements. Expect six business tables, six required foreign keys marked `OK`, 14 distinct starter enrollments, six payment attempts and zero OTP challenges on a fresh import. [Workbench queries](checks/enrollment-workbench.sql)
+
+With the MySQL 8.4 client installed, you can also inspect the review schema from PowerShell. The client prompts for its password.
+
+```powershell
+$mysql = Join-Path $env:ProgramFiles 'MySQL\MySQL Server 8.4\bin\mysql.exe'
+$reviewUser = Read-Host 'Local MySQL user'
+$reviewSchema = Read-Host 'Review schema'
+& $mysql --host=127.0.0.1 --user=$reviewUser --password --database=$reviewSchema --execute='SHOW TABLES; SELECT MigrationId FROM __EFMigrationsHistory ORDER BY MigrationId;'
+```
 
 - Each enrollment has a generated `subscription_id`. The 14 source IDs identify imported enrollments across reruns. Each masked source identity receives an unverified synthetic phone from `+12025550101` through `+12025550114` and retains its original display mask. A subscriber can have multiple enrollments.
 - The import resolves four services against the existing catalog and resolves the billing carrier separately. Eight original rows use another carrier. The five original catalog subscriber counts supply a historical baseline of **48,230**.

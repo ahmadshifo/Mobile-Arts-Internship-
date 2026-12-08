@@ -1,7 +1,7 @@
 # Run in order with httpYac and its cookie jar enabled.
 # Use a local review schema and synthetic credentials. The environment variables
 # hold JSON-encoded credentials and a new test email. See backend/README.md.
-@api = https://localhost:7264
+@api = {{$processEnv MOBIBOX_HTTP_API}}
 @origin = http://localhost:3000
 @adminCredentials = {{$processEnv MOBIBOX_HTTP_ADMIN_JSON}}
 @testEmail = {{$processEnv MOBIBOX_HTTP_TEST_EMAIL}}
@@ -234,6 +234,7 @@ Content-Type: application/json
 { "email": "{{testEmail}}", "password": {{newPassword}} }
 
 ?? status == 401
+?? body detail == Invalid email or password.
 
 ### Admin re-enables the test user (200)
 PATCH {{api}}/api/users/{{createStaff.id}}/status
