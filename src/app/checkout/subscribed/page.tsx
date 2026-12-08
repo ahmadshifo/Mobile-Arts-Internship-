@@ -1,72 +1,78 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 
+import { useCheckout } from "@/components/checkout/CheckoutFrame";
 import { CheckoutSteps } from "@/components/checkout/CheckoutSteps";
-import { MaskedNumber } from "@/components/checkout/MaskedNumber";
 import { Button } from "@/components/ui/button";
-import { demoReceipt, resetPhone } from "@/lib/checkout/demo";
+import {
+  checkoutErrorMessage, checkoutRoutes, formatCheckoutPrice, resetCheckout, type CheckoutReceipt,
+} from "@/lib/api/checkout";
+
+const trialDate = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit", month: "short", year: "numeric", timeZone: "UTC",
+});
 
 export default function SubscribedPage() {
- const [playing, setPlaying] = useState(false);
+  const { stage } = useCheckout();
+  return stage.kind === "receipt" ? <ReceiptView receipt={stage.data} /> : null;
+}
 
- const rows = [
-   { label: "Service", value: "CloudPlay Games" },
-   { label: "Mobile number", value: <MaskedNumber /> },
-   { label: "Free trial ends", value: demoReceipt.trialEnd },
-   { label: "Then", value: "$0.99 / week" },
-   { label: "Subscription ID", value: demoReceipt.id },
- ];
+function ReceiptView({ receipt }: { receipt: CheckoutReceipt }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const price = formatCheckoutPrice(receipt);
 
- return (
-   <>
-     <CheckoutSteps step={3} />
+  async function startAgain() {
+    setBusy(true);
+    setError("");
+    try {
+      await resetCheckout();
+      router.replace(checkoutRoutes.mobile);
+    } catch (error) {
+      setError(checkoutErrorMessage(error));
+      setBusy(false);
+    }
+  }
 
-     <div className="co-success">
-       <span className="co-done">
-         <Check size={34} strokeWidth={2.5} aria-hidden />
-       </span>
-       <h2>You’re subscribed!</h2>
-       <p className="co-description">
-         Your free trial has started. We also sent the details by SMS.
-       </p>
-     </div>
+  const rows = [
+    { label: "Service", value: receipt.serviceName },
+    { label: "Mobile number", value: receipt.maskedPhoneNumber },
+    ...(receipt.trialEndsAt ? [{
+      label: "Free trial ends",
+      value: <time dateTime={receipt.trialEndsAt}>{trialDate.format(new Date(receipt.trialEndsAt))}</time>,
+    }] : []),
+    { label: receipt.trialEndsAt ? "Then" : "Price", value: `${price.amount} / ${price.period}` },
+    { label: "Subscription ID", value: receipt.subscriptionCode },
+  ];
 
-     <dl className="co-receipt">
-       {rows.map(({ label, value }) => (
-         <div key={label}>
-           <dt>{label}</dt>
-           <dd>{value}</dd>
-         </div>
-       ))}
-     </dl>
+  return (
+    <>
+      <CheckoutSteps step={3} />
+      <div className="co-success">
+        <span className="co-done"><Check size={34} strokeWidth={2.5} aria-hidden /></span>
+        <h2>You’re subscribed!</h2>
+        {receipt.welcomeSmsStatus === "Sent" && <p className="co-description">We sent the details by SMS.</p>}
+      </div>
 
-     <Button
-       className="co-primary"
-       type="button"
-       onClick={() => setPlaying(true)}
-     >
-       Start playing
-     </Button>
+      <dl className="co-receipt">
+        {rows.map(({ label, value }) => (
+          <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+        ))}
+      </dl>
 
-     {playing && (
-       <p className="co-fine" role="status">
-         In the real app this opens the CloudPlay Games home page.
-       </p>
-     )}
-
-     <p className="co-fine">
-       To cancel, send <strong>STOP PLAY</strong> to <strong>1234</strong>.{" "}
-       <Link
-         className="co-link"
-         href="/checkout/mobile-number"
-         onClick={resetPhone}
-       >
-         Run the demo again
-       </Link>
-     </p>
-   </>
- );
+      <Button className="co-primary" type="button" onClick={startAgain} disabled={busy}>
+        {busy ? "Starting over…" : "Start another checkout"}
+      </Button>
+      {error && <p className="co-error" role="alert">{error}</p>}
+      {receipt.cancellation && (
+        <p className="co-fine">
+          To cancel, send <strong>{receipt.cancellation.keyword}</strong> to <strong>{receipt.cancellation.shortcode}</strong>.
+        </p>
+      )}
+    </>
+  );
 }

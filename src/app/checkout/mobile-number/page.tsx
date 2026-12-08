@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -25,13 +26,17 @@ import {
 } from "@/components/ui/select";
 import { CheckoutNote } from "@/components/checkout/CheckoutNote";
 import { CheckoutSteps } from "@/components/checkout/CheckoutSteps";
-import { countries, rememberPhone } from "@/lib/checkout/demo";
+import { useCheckout } from "@/components/checkout/CheckoutFrame";
+import {
+  CheckoutApiError, checkoutErrorMessage, checkoutRoutes, formatCheckoutPrice, startCheckout,
+  type CheckoutOffer, type StartCheckout,
+} from "@/lib/api/checkout";
 
 const schema = z.object({
-  dial: z.enum(["+961", "+965", "+971"]),
-  number: z.string().refine(
-    (value) => /^\d{7,9}$/.test(value.replace(/[ ()-]/g, "")),
-    "Enter a valid mobile number (7–9 digits).",
+  countryCode: z.string().min(1, "Choose a country."),
+  number: z.string().max(32).refine(
+    (value) => /^[0-9 ()-]+$/.test(value) && /^\d{7,10}$/.test(value.replace(/[ ()-]/g, "")),
+    "Enter your national mobile number.",
   ),
   consent: z.boolean().refine(Boolean, "Please accept the terms to continue."),
 });
@@ -39,19 +44,54 @@ const schema = z.object({
 type MobileValues = z.infer<typeof schema>;
 
 export default function MobileNumberPage() {
+  const { stage, refresh } = useCheckout();
+  return stage.kind === "offer" ? <MobileNumberForm offer={stage.data} refresh={refresh} /> : null;
+}
+
+function MobileNumberForm({ offer, refresh }: { offer: CheckoutOffer; refresh: () => void }) {
   const router = useRouter();
+  const intent = useRef<{ body: StartCheckout; key: string } | null>(null);
 
   const form = useForm<MobileValues>({
     resolver: zodResolver(schema),
-    defaultValues: { dial: "+961", number: "", consent: false },
+    defaultValues: { countryCode: offer.billingOptions[0]?.countryCode ?? "", number: "", consent: false },
   });
 
-  const dial = useWatch({ control: form.control, name: "dial" });
-  const country = countries.find((item) => item.dial === dial) ?? countries[0];
+  const countryCode = useWatch({ control: form.control, name: "countryCode" });
+  const country = offer.billingOptions.find((item) => item.countryCode === countryCode);
+  const price = formatCheckoutPrice(offer);
+  const error = form.formState.errors.root?.server;
+  const busy = form.formState.isSubmitting;
 
-  function sendCode(values: MobileValues) {
-    rememberPhone(values.dial, values.number.replace(/\D/g, ""));
-    router.push("/checkout/verify-code");
+  async function sendCode(values: MobileValues) {
+    if (!country || country.countryCode !== values.countryCode) return;
+    const body = {
+      serviceId: offer.serviceId,
+      offerVersion: offer.offerVersion,
+      termsVersion: offer.termsVersion,
+      countryCode: values.countryCode,
+      nationalNumber: values.number.trim(),
+      acceptedTerms: values.consent,
+    };
+    const previous = intent.current;
+    const key = previous?.body.countryCode === body.countryCode
+      && previous.body.nationalNumber === body.nationalNumber ? previous.key : crypto.randomUUID();
+    intent.current = { body, key };
+    try {
+      await startCheckout(body, key);
+      router.push(checkoutRoutes.verify);
+    } catch (error) {
+      if (error instanceof CheckoutApiError && error.code === "request_conflict") {
+        refresh();
+      } else if (error instanceof CheckoutApiError && error.code === "invalid_phone") {
+        form.setError("number", { message: error.message }, { shouldFocus: true });
+      } else {
+        form.setError("root.server", {
+          type: error instanceof CheckoutApiError ? error.code ?? "error" : "error",
+          message: checkoutErrorMessage(error),
+        });
+      }
+    }
   }
 
   return (
@@ -67,7 +107,7 @@ export default function MobileNumberPage() {
 
       <Form {...form}>
         <form
-          onSubmit={form.handleSubmit(sendCode)}
+          onSubmit={(event) => void form.handleSubmit(sendCode)(event)}
           className="co-form"
           noValidate
         >
@@ -79,22 +119,22 @@ export default function MobileNumberPage() {
             <div className="co-phone-fields">
               <FormField
                 control={form.control}
-                name="dial"
+                name="countryCode"
                 render={({ field }) => (
                   <FormItem>
-                    <Select value={field.value} onValueChange={field.onChange}>
+                    <Select value={field.value} onValueChange={field.onChange} disabled={busy || !offer.billingOptions.length}>
                       <FormControl>
                         <SelectTrigger
                           className="co-input"
                           aria-label="Country calling code"
                         >
-                          <SelectValue />
+                          <SelectValue placeholder="Choose a country" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {countries.map((item) => (
-                          <SelectItem key={item.dial} value={item.dial}>
-                            {item.name} {item.dial}
+                        {offer.billingOptions.map((item) => (
+                          <SelectItem key={item.countryCode} value={item.countryCode}>
+                            {item.countryName} {item.dialCode}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -109,7 +149,8 @@ export default function MobileNumberPage() {
                 inputMode="numeric"
                 autoComplete="tel-national"
                 className="co-input"
-                placeholder="71 123 456"
+                maxLength={32}
+                readOnly={busy}
                 {...form.register("number")}
                 aria-invalid={!!form.formState.errors.number}
                 aria-describedby="checkout-phone-help"
@@ -117,7 +158,8 @@ export default function MobileNumberPage() {
             </div>
 
             <div id="checkout-phone-help" className="co-help">
-              Your operator: <strong>{country.operator}</strong>
+              {country && <>Your operator: <strong>{country.name}</strong></>}
+              {!offer.billingOptions.length && <p role="alert">This offer has no available billing operators.</p>}
               {form.formState.errors.number && (
                 <p role="alert" className="co-error">
                   {form.formState.errors.number.message}
@@ -135,17 +177,19 @@ export default function MobileNumberPage() {
                   <FormControl>
                     <Checkbox
                       checked={field.value}
+                      disabled={busy}
                       onCheckedChange={(value) => field.onChange(value === true)}
                       ref={field.ref}
                     />
                   </FormControl>
                   <div>
                     <FormLabel>
-                      I agree to be charged <strong>$0.99 per week</strong> after
-                      the 1-day free trial until I cancel, and to the
+                      I agree to be charged <strong>{price.amount} per {price.period}</strong>{" "}
+                      {offer.trialDays > 0 ? `after the ${offer.trialDays}-day free trial` : "from activation"}{" "}
+                      until I cancel, and to the
                       <span className="sr-only"> terms</span>
                     </FormLabel>{" "}
-                    <CheckoutNote kind="Terms" lowercase />.
+                    <CheckoutNote kind="Terms" terms={offer} lowercase />.
                   </div>
                 </div>
                 <FormMessage className="co-error" />
@@ -153,9 +197,14 @@ export default function MobileNumberPage() {
             )}
           />
 
-          <Button type="submit" className="co-primary">
-            Send code
-          </Button>
+          {error && <p role="alert" className="co-error">{error.message}</p>}
+          {error?.type === "offer_changed" || error?.type === "offer_unavailable" ? (
+            <Button type="button" className="co-primary" onClick={refresh}>Refresh offer</Button>
+          ) : (
+            <Button type="submit" className="co-primary" disabled={busy || !country}>
+              {busy ? "Sending code…" : "Send code"}
+            </Button>
+          )}
         </form>
       </Form>
 

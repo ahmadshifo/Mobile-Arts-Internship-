@@ -1,10 +1,14 @@
-export type SubscriberStatus =
-  | "Active"
-  | "Pending OTP"
-  | "Failed"
-  | "Unsubscribed";
+export type SubscriberStatus = "Active" | "Pending OTP" | "Failed" | "Unsubscribed";
+export type SubscriberStatusFilter = SubscriberStatus | "All";
 
-export type Subscriber = {
+export type SubscriberFilters = {
+  phone: string;
+  serviceId: number | "all";
+  status: SubscriberStatusFilter;
+  page: number;
+};
+
+export type SubscriberRow = {
   id: number;
   maskedPhoneNumber: string;
   serviceId: number;
@@ -13,45 +17,41 @@ export type Subscriber = {
   subscribedAt: string;
   totalPaid: number;
   status: SubscriberStatus;
-  serviceDeleted?: boolean;
-  billingDetails?: SubscriberBillingDetails;
-  cancellation?: {
-    reason: string;
-    occurredAt: string;
-    refundedAmount: number;
+  serviceDeleted: boolean;
+};
+
+export type Subscriber = SubscriberRow & {
+  canUnsubscribe: boolean;
+  refundableCharge: { chargeId: number; amount: number; currency: string } | null;
+  cancellation: { reason: string | null; occurredAt: string | null; refundedAmount: number } | null;
+  billingDetails: {
+    subscriptionCode: string | null;
+    operatorCountry: string | null;
+    priceLabel: string | null;
+    channel: string | null;
+    trialEndsOn: string | null;
+    nextRenewalOn: string | null;
+    successfulCharges: number | null;
+    failedCharges: number | null;
+    daysSubscribed: number | null;
+    charges: { chargeId: number; transactionId: string | null; date: string; amount: number; result: string }[];
+    activity: { title: string; occurredAt: string }[];
   };
 };
 
-export type SubscriberCharge = {
-  transactionId: string;
-  date: string;
-  amount: number;
-  result: "Charged" | "Failed · low balance" | "Charged (retry)" | "Refunded";
+export type SubscriberPage = {
+  items: SubscriberRow[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  hasAnySubscriptions: boolean;
+  counts: Record<SubscriberStatusFilter, number>;
+  serviceOptions: { id: number; name: string }[];
 };
 
-export type SubscriberActivity = {
-  title: string;
-  occurredAt: string;
-};
-
-export type SubscriberBillingDetails = {
-  subscriptionCode: string;
-  operatorCountry: string;
-  priceLabel: string;
-  channel: string;
-  trialEndsOn: string;
-  nextRenewalOn: string | null;
-  successfulCharges: number;
-  failedCharges: number;
-  daysSubscribed: number;
-  charges: {
-    transactionId: string;
-    date: string;
-    amount: number;
-    result: string;
-  }[];
-  activity: {
-    title: string;
-    occurredAt: string;
-  }[];
+export type UnsubscribeInput = {
+  id: number;
+  reason: string;
+  refundChargeId: number | null;
+  requestId: string;
 };

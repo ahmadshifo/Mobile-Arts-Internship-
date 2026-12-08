@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 
 import PageHeader from "@/components/layout/PageHeader";
+import { StaffAccessForm } from "@/components/subscribers/StaffAccessForm";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -35,7 +36,6 @@ import {
 import {
   changeFilters,
   clearFilters,
-  selectServiceOptions,
   selectSubscriberFilters,
   selectSubscriberPage,
   setPage,
@@ -60,7 +60,7 @@ const months = [
 ];
 
 function formatSubscribedDate(isoDate: string) {
-  const [year, month, day] = isoDate.split("-");
+  const [year, month, day] = isoDate.slice(0, 10).split("-");
   return `${day} ${months[Number(month) - 1]} ${year}`;
 }
 
@@ -77,17 +77,27 @@ const columns = [
 export default function SubscribersPage() {
   const dispatch = useAppDispatch();
   const filters = useAppSelector(selectSubscriberFilters);
-  const services = useAppSelector(selectServiceOptions);
   const result = useAppSelector(selectSubscriberPage);
   const request = useAppSelector(selectSubscribersRequest);
+  const revision = useAppSelector((state) => state.subscribers.listRevision);
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => setAttempt((previous) => previous + 1);
 
   useEffect(() => {
-    const pendingRequest = dispatch(fetchSubscribers());
+    let current = true;
+    const pendingRequest = dispatch(fetchSubscribers(filters));
+    void pendingRequest.then((action) => {
+      if (!current || !fetchSubscribers.fulfilled.match(action)) return;
+      const { totalCount, pageSize, page } = action.payload;
+      const lastPage = Math.max(1, Math.ceil(totalCount / pageSize));
+      if (page > lastPage) dispatch(setPage(lastPage));
+    });
 
     return () => {
+      current = false;
       pendingRequest.abort();
     };
-  }, [dispatch]);
+  }, [dispatch, filters, attempt, revision]);
 
   const isLoading = request.status === "idle" || request.status === "loading";
 
@@ -111,6 +121,7 @@ export default function SubscribersPage() {
                <Input
                 id="subscriber-phone"
                 type="search"
+                maxLength={64}
                 inputMode="numeric"
                 placeholder="Search phone number"
                 value={filters.phone}
@@ -138,7 +149,7 @@ export default function SubscribersPage() {
 
                <SelectContent>
                   <SelectItem value="all">All services</SelectItem>
-                  {services.map((service) => (
+                  {result.services.map((service) => (
                    <SelectItem key={service.id} value={String(service.id)}>
                       {service.name}
                       </SelectItem>
@@ -194,14 +205,13 @@ export default function SubscribersPage() {
               </p>
             </div>
 
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-4"
-              onClick={() => void dispatch(fetchSubscribers())}
-            >
-              Retry
-            </Button>
+            {request.needsStaffAccess ? (
+              <div className="mt-4"><StaffAccessForm onSaved={retry} /></div>
+            ) : (
+              <Button type="button" variant="outline" className="mt-4" onClick={retry}>
+                Retry
+              </Button>
+            )}
           </div>
         ) : (
           <section

@@ -1,10 +1,9 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 
-import { getSubscriberById, getSubscribers } from "@/lib/api/subscribers";
-import type { Subscriber } from "@/types/subscriber";
+import { cancelSubscription, getSubscriberById, getSubscribers } from "@/lib/api/subscribers";
+import { staffAccessError } from "@/lib/api/staffAccess";
+import type { Subscriber, SubscriberFilters, SubscriberPage, UnsubscribeInput } from "@/types/subscriber";
 import type { RootState } from "./store";
-import { cancelSubscription } from "@/lib/api/cancelSubscription";
-import type { UnsubscribeInput } from "@/lib/api/subscribers/cancellation";
 
 type RequestStatus = "idle" | "loading" | "succeeded" | "failed";
 
@@ -12,13 +11,15 @@ type RequestState = {
   status: RequestStatus;
   error: string | null;
   requestId: string | null;
+  needsStaffAccess?: boolean;
 };
 
 type SubscribersState = {
   unsubscribeRequests: Partial<
-    Record<number, { loading: boolean; error: string | null }>
+    Record<number, { loading: boolean; error: string | null; needsStaffAccess?: boolean }>
   >;
-  items: Subscriber[];
+  page: SubscriberPage | null;
+  listRevision: number;
   selectedSubscriber: Subscriber | null;
   selectedId: number | null;
   listRequest: RequestState;
@@ -31,7 +32,8 @@ function initialRequest(): RequestState {
 
 const initialState: SubscribersState = {
   unsubscribeRequests: {},
-  items: [],
+  page: null,
+  listRevision: 0,
   selectedSubscriber: null,
   selectedId: null,
   listRequest: initialRequest(),
@@ -40,7 +42,7 @@ const initialState: SubscribersState = {
 
 export const fetchSubscribers = createAsyncThunk(
   "subscribers/fetchSubscribers",
-  (_, { signal }) => getSubscribers(signal),
+  (filters: SubscriberFilters, { signal }) => getSubscribers(filters, signal),
 );
 
 export const fetchSubscriberById = createAsyncThunk(
@@ -77,13 +79,10 @@ const subscribersSlice = createSlice({
       .addCase(unsubscribeSubscriber.fulfilled, (state, action) => {
         const saved = action.payload;
 
-        const index = state.items.findIndex((item) => item.id === saved.id);
-        if (index >= 0) {
-          state.items[index] = saved;
-        }
-
-        if (state.selectedSubscriber?.id === saved.id) {
+        state.listRevision++;
+        if (state.selectedId === saved.id) {
           state.selectedSubscriber = saved;
+          state.detailRequest = { status: "succeeded", error: null, requestId: null };
         }
 
         state.unsubscribeRequests[saved.id] = {
@@ -96,6 +95,7 @@ const subscribersSlice = createSlice({
       state.unsubscribeRequests[id] = {
         loading: false,
         error: action.error.message || "Couldn’t unsubscribe. Please try again.",
+        needsStaffAccess: action.error.name === staffAccessError,
       };
     });
     builder
@@ -109,7 +109,7 @@ const subscribersSlice = createSlice({
       .addCase(fetchSubscribers.fulfilled, (state, action) => {
         if (state.listRequest.requestId !== action.meta.requestId) return;
 
-        state.items = action.payload;
+        state.page = action.payload;
         state.listRequest = {
           status: "succeeded",
           error: null,
@@ -125,6 +125,7 @@ const subscribersSlice = createSlice({
               status: "failed",
               error: action.error.message ?? "Could not load subscribers.",
               requestId: null,
+              needsStaffAccess: action.error.name === staffAccessError,
             };
       })
       .addCase(fetchSubscriberById.pending, (state, action) => {
@@ -155,13 +156,14 @@ const subscribersSlice = createSlice({
               status: "failed",
               error: action.error.message ?? "Could not load subscriber.",
               requestId: null,
+              needsStaffAccess: action.error.name === staffAccessError,
             };
       });
   },
 });
 
-export const selectSubscribers = (state: RootState) =>
-  state.subscribers.items;
+export const selectSubscribersPage = (state: RootState) =>
+  state.subscribers.page;
 
 export const selectSubscribersRequest = (state: RootState) =>
   state.subscribers.listRequest;

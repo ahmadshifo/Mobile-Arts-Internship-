@@ -10,14 +10,18 @@ import {
  AlertDialogTitle,
  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { formatCheckoutPrice, type CheckoutOffer } from "@/lib/api/checkout";
 
 export function CheckoutNote({
  kind,
  lowercase = false,
+ terms,
 }: {
  kind: "Terms" | "Privacy";
  lowercase?: boolean;
+ terms?: Pick<CheckoutOffer, "price" | "currency" | "cycle" | "trialDays">;
 }) {
+ const price = terms ? formatCheckoutPrice(terms) : null;
  return (
    <AlertDialog>
      <AlertDialogTrigger asChild>
@@ -31,8 +35,11 @@ export function CheckoutNote({
          <AlertDialogTitle>{kind}</AlertDialogTitle>
          <AlertDialogDescription>
            {kind === "Terms"
-             ? "Demo offer: one free day, then $0.99 per week. The cancellation keyword is STOP PLAY to 1234. This preview simulates checkout and billing."
-             : "This preview keeps a masked number in this browser tab to display your checkout. It sends no phone number to a server."}
+             ? terms && price
+               ? `Your mobile account is charged ${price.amount} per ${price.period}${terms.trialDays > 0
+                 ? ` after the ${terms.trialDays}-day free trial` : " from activation"} until you cancel.`
+               : "The available price and trial terms appear on the mobile number step."
+             : "We use your mobile number to send a verification code and manage carrier billing. A checkout cookie lets this browser resume verification and view the receipt."}
          </AlertDialogDescription>
        </AlertDialogHeader>
 

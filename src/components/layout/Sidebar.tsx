@@ -66,7 +66,7 @@ export default function Sidebar() {
         >
           <Link href="/checkout/mobile-number">
             <Monitor className="size-[18px]" aria-hidden="true" />
-            Checkout preview
+            Checkout
           </Link>
         </Button>
       </nav>

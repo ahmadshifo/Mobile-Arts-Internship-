@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { UnsubscribeDialog } from "@/components/subscribers/UnsubscribeDialog";
-import { subscriberActivity } from "@/lib/api/subscribers/cancellation";
+import { StaffAccessForm } from "@/components/subscribers/StaffAccessForm";
 import { useParams } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
@@ -64,8 +64,10 @@ export default function SubscriberDetailsPage() {
   const request = useAppSelector(selectSubscriberDetailRequest);
 
   const [attempt, setAttempt] = useState(0);
+  const [openedAt] = useState(Date.now);
   const [finishedKey, setFinishedKey] = useState("");
   const requestKey = `${id}:${attempt}`;
+  const retry = () => setAttempt((count) => count + 1);
 
   useEffect(() => {
     if (!validId) return;
@@ -107,10 +109,11 @@ export default function SubscriberDetailsPage() {
       <section className="space-y-4">
         <h1 className="text-2xl font-semibold">Couldn’t load subscriber</h1>
         <p className="text-muted-foreground">
-          Check that the mock API is running, then try again.
+          {request.error ?? "Please try again."}
         </p>
+        {request.needsStaffAccess && <StaffAccessForm onSaved={retry} />}
         <div className="flex gap-2">
-          <Button onClick={() => setAttempt((count) => count + 1)}>Retry</Button>
+          {!request.needsStaffAccess && <Button onClick={retry}>Retry</Button>}
           {backLink}
         </div>
       </section>
@@ -130,7 +133,7 @@ export default function SubscriberDetailsPage() {
   }
 
   const details = subscriber.billingDetails;
-  const activity = subscriberActivity(subscriber);
+  const activity = details.activity;
   const stats = [
     { label: "Total paid", value: currency.format(subscriber.totalPaid) },
     { label: "Successful charges", value: details?.successfulCharges ?? "—" },
@@ -141,14 +144,13 @@ export default function SubscriberDetailsPage() {
   const subscriptionFields = [
     {
       label: "Service",
-      // This service ID and display name belong to the subscriber fixture.
       value: subscriber.serviceDeleted
         ? `${subscriber.serviceName} (deleted)`
         : subscriber.serviceName,
     },
     {
       label: "Operator",
-      value: details
+      value: details.operatorCountry
         ? `${subscriber.operator} · ${details.operatorCountry}`
         : subscriber.operator,
     },
@@ -157,7 +159,9 @@ export default function SubscriberDetailsPage() {
     { label: "Channel", value: details?.channel ?? "—" },
     {
       label: "Free trial",
-      value: details ? `Ended ${formatDate(details.trialEndsOn)}` : "—",
+      value: details.trialEndsOn
+        ? `${Date.parse(details.trialEndsOn) > openedAt ? "Ends" : "Ended"} ${formatDate(details.trialEndsOn)}`
+        : "—",
     },
     {
       label: "Next renewal",
@@ -207,7 +211,9 @@ export default function SubscriberDetailsPage() {
           className="rounded-lg border border-teal-200 bg-teal-50 p-4 text-teal-900"
         >
           <p className="font-semibold">Subscriber unsubscribed.</p>
-          <p className="text-sm">Confirmation SMS simulated.</p>
+          {subscriber.cancellation.refundedAmount > 0 && (
+            <p className="text-sm">{currency.format(subscriber.cancellation.refundedAmount)} refunded.</p>
+          )}
 
           <Link
             href="/subscribers"
@@ -260,9 +266,9 @@ export default function SubscriberDetailsPage() {
                   </TableHeader>
                   <TableBody>
                     {details.charges.map((charge) => (
-                      <TableRow key={charge.transactionId}>
+                      <TableRow key={charge.chargeId}>
                         <TableCell>{formatDate(charge.date)}</TableCell>
-                        <TableCell className="font-mono">{charge.transactionId}</TableCell>
+                        <TableCell className="font-mono">{charge.transactionId ?? "—"}</TableCell>
                         <TableCell className="text-right">{currency.format(charge.amount)}</TableCell>
                         <TableCell>
                           <Badge variant="secondary">{charge.result}</Badge>

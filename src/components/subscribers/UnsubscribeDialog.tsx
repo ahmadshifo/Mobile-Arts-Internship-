@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertDialog, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
@@ -12,16 +12,19 @@ import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { cancellationReasons, refundableCharge } from "@/lib/api/subscribers/cancellation";
+import { StaffAccessForm } from "./StaffAccessForm";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { unsubscribeSubscriber } from "@/store/subscribersSlice";
-import type { Subscriber } from "@/types/subscriber";
+import { fetchSubscriberById, unsubscribeSubscriber } from "@/store/subscribersSlice";
+import type { Subscriber, UnsubscribeInput } from "@/types/subscriber";
+
+const cancellationReasons = ["Customer request", "Operator request", "Suspected fraud", "Billing complaint"];
 
 export function UnsubscribeDialog({ subscriber }: { subscriber: Subscriber }) {
   const dispatch = useAppDispatch();
   const request = useAppSelector((state) => state.subscribers.unsubscribeRequests[subscriber.id]);
   const busy = request?.loading === true;
-  const charge = refundableCharge(subscriber);
+  const charge = subscriber.refundableCharge;
+  const pendingIntent = useRef<UnsubscribeInput | null>(null);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [refund, setRefund] = useState(false);
@@ -41,11 +44,13 @@ export function UnsubscribeDialog({ subscriber }: { subscriber: Subscriber }) {
     if (busy) return;
     setAttempted(true);
     if (!reason) return;
-    const result = await dispatch(unsubscribeSubscriber({
-      id: subscriber.id,
-      reason,
-      refundTransactionId: refund && charge ? charge.transactionId : null,
-    }));
+    const refundChargeId = refund && charge ? charge.chargeId : null;
+    let input = pendingIntent.current;
+    if (!input || input.reason !== reason || input.refundChargeId !== refundChargeId) {
+      input = { id: subscriber.id, reason, refundChargeId, requestId: crypto.randomUUID() };
+      pendingIntent.current = input;
+    }
+    const result = await dispatch(unsubscribeSubscriber(input));
     if (unsubscribeSubscriber.fulfilled.match(result)) {
       setOpen(false);
       requestAnimationFrame(() => {
@@ -56,7 +61,7 @@ export function UnsubscribeDialog({ subscriber }: { subscriber: Subscriber }) {
     }
   }
 
-  if (subscriber.status !== "Active") return null;
+  if (!subscriber.canUnsubscribe) return null;
 
   return (
     <AlertDialog open={open} onOpenChange={changeOpen}>
@@ -68,7 +73,6 @@ export function UnsubscribeDialog({ subscriber }: { subscriber: Subscriber }) {
           <AlertDialogTitle>Unsubscribe this number?</AlertDialogTitle>
           <AlertDialogDescription>
             {subscriber.maskedPhoneNumber} will stop being charged for {subscriber.serviceName}.
-            The mock API simulates the confirmation SMS.
           </AlertDialogDescription>
         </AlertDialogHeader>
 
@@ -99,7 +103,9 @@ export function UnsubscribeDialog({ subscriber }: { subscriber: Subscriber }) {
               <Checkbox id="refund-last-charge" checked={refund} disabled={busy}
                 onCheckedChange={(checked) => setRefund(checked === true)} />
               <Label htmlFor="refund-last-charge">
-                Refund the last charge (${charge.amount.toFixed(2)})
+                Refund the last charge ({new Intl.NumberFormat("en-US", {
+                  style: "currency", currency: charge.currency,
+                }).format(charge.amount)})
               </Label>
             </div>
           )}
@@ -115,6 +121,12 @@ export function UnsubscribeDialog({ subscriber }: { subscriber: Subscriber }) {
             </Button>
           </AlertDialogFooter>
         </form>
+        {attempted && request?.needsStaffAccess && (
+          <StaffAccessForm onSaved={() => {
+            setOpen(false);
+            void dispatch(fetchSubscriberById(subscriber.id));
+          }} />
+        )}
       </AlertDialogContent>
     </AlertDialog>
   );
