@@ -15,6 +15,7 @@ import {
 import type { ServiceFormValues } from "@/lib/validation/service";
 import { resetFilters } from "@/store/slices/filtersSlice";
 import { addToast } from "@/store/slices/uiSlice";
+import { createStaffRequest, type StaffThunkConfig } from "./authSlice";
 import type { Operator, Service, ServiceListItem, ServiceStatus } from "@/types/service";
 import type { RequestState } from "@/types/request";
 
@@ -54,16 +55,17 @@ const initialState: ServicesState = {
   },
 };
 
-type ServiceThunkConfig = {
-  state: { services: ServicesState };
+type ServiceThunkConfig = StaffThunkConfig & {
+  state: StaffThunkConfig["state"] & { services: ServicesState };
   rejectValue: string;
 };
 
 export const fetchOperators = createAsyncThunk<Operator[], void, ServiceThunkConfig>(
   "services/fetchOperators",
-  async (_, { rejectWithValue, signal }) => {
+  async (_, context) => {
+    const { rejectWithValue, signal } = context;
     try {
-      return await getOperators(signal);
+      return await getOperators(createStaffRequest(context), signal);
     } catch (error) {
       return rejectWithValue(getRequestError(error, "Unable to load operators."));
     }
@@ -73,9 +75,10 @@ export const fetchOperators = createAsyncThunk<Operator[], void, ServiceThunkCon
 
 export const fetchServices = createAsyncThunk<ServiceListItem[], void, ServiceThunkConfig>(
   "services/fetchServices",
-  async (_, { rejectWithValue, signal }) => {
+  async (_, context) => {
+    const { rejectWithValue, signal } = context;
     try {
-      return await getServices(signal);
+      return await getServices(createStaffRequest(context), signal);
     } catch (error) {
       return rejectWithValue(getRequestError(error, "Unable to load services. Please try again."));
     }
@@ -88,6 +91,7 @@ export const fetchServices = createAsyncThunk<ServiceListItem[], void, ServiceTh
 );
 
 function getRequestError(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.name === "AbortError") throw error;
   if (error instanceof TypeError) {
     return "Cannot reach the .NET API. Check that it is running and try again.";
   }
@@ -101,9 +105,10 @@ export const toggleServiceStatus = createAsyncThunk<
   ServiceThunkConfig
 >(
   "services/toggleServiceStatus",
-  async ({ id, status }, { dispatch, rejectWithValue }) => {
+  async ({ id, status }, context) => {
+    const { dispatch, rejectWithValue } = context;
     try {
-      const updatedService = await patchServiceStatus(id, status);
+      const updatedService = await patchServiceStatus(createStaffRequest(context), id, status);
 
       dispatch(
         addToast({
@@ -142,9 +147,10 @@ export const deleteService = createAsyncThunk<
   ServiceThunkConfig
 >(
   "services/deleteService",
-  async (id, { dispatch, rejectWithValue }) => {
+  async (id, context) => {
+    const { dispatch, rejectWithValue } = context;
     try {
-      await removeService(id);
+      await removeService(createStaffRequest(context), id);
 
       dispatch(
         addToast({
@@ -180,9 +186,10 @@ export const createService = createAsyncThunk<
   ServiceThunkConfig
 >(
   "services/createService",
-  async (values, { dispatch, rejectWithValue }) => {
+  async (values, context) => {
+    const { dispatch, rejectWithValue } = context;
     try {
-      const savedService = await postService(values);
+      const savedService = await postService(createStaffRequest(context), values);
 
       dispatch(resetFilters());
 
@@ -222,9 +229,10 @@ export const fetchServiceById = createAsyncThunk<
   ServiceThunkConfig
 >(
   "services/fetchServiceById",
-  async (id, { signal, rejectWithValue }) => {
+  async (id, context) => {
+    const { signal, rejectWithValue } = context;
     try {
-      return await getServiceById(id, signal);
+      return await getServiceById(createStaffRequest(context), id, signal);
     } catch (error) {
       return rejectWithValue(
         getRequestError(error, "Unable to load service."),
@@ -239,9 +247,10 @@ export const updateService = createAsyncThunk<
   ServiceThunkConfig
 >(
   "services/updateService",
-  async ({ id, values }, { dispatch, rejectWithValue }) => {
+  async ({ id, values }, context) => {
+    const { dispatch, rejectWithValue } = context;
     try {
-      const savedService = await putService(id, values);
+      const savedService = await putService(createStaffRequest(context), id, values);
 
       dispatch(
         addToast({

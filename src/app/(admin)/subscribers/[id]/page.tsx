@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePermission } from "@/components/auth/usePermission";
 import { UnsubscribeDialog } from "@/components/subscribers/UnsubscribeDialog";
-import { StaffAccessForm } from "@/components/subscribers/StaffAccessForm";
 import { useParams } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
@@ -60,13 +60,15 @@ export default function SubscriberDetailsPage() {
   const validId = /^[1-9]\d*$/.test(id) && Number.isSafeInteger(subscriberId);
 
   const dispatch = useAppDispatch();
+  const mayUnsubscribe = usePermission("CanUnsubscribeSubscribers");
   const subscriber = useAppSelector(selectSelectedSubscriber);
   const request = useAppSelector(selectSubscriberDetailRequest);
+  const unsubscribeError = useAppSelector((state) => state.subscribers.unsubscribeRequests[subscriberId]?.error);
 
   const [attempt, setAttempt] = useState(0);
   const [openedAt] = useState(Date.now);
   const [finishedKey, setFinishedKey] = useState("");
-  const requestKey = `${id}:${attempt}`;
+  const requestKey = `${id}:${attempt}:${mayUnsubscribe}`;
   const retry = () => setAttempt((count) => count + 1);
 
   useEffect(() => {
@@ -111,9 +113,8 @@ export default function SubscriberDetailsPage() {
         <p className="text-muted-foreground">
           {request.error ?? "Please try again."}
         </p>
-        {request.needsStaffAccess && <StaffAccessForm onSaved={retry} />}
         <div className="flex gap-2">
-          {!request.needsStaffAccess && <Button onClick={retry}>Retry</Button>}
+          <Button onClick={retry}>Retry</Button>
           {backLink}
         </div>
       </section>
@@ -133,6 +134,7 @@ export default function SubscriberDetailsPage() {
   }
 
   const details = subscriber.billingDetails;
+  const canUnsubscribe = mayUnsubscribe && subscriber.canUnsubscribe;
   const activity = details.activity;
   const stats = [
     { label: "Total paid", value: currency.format(subscriber.totalPaid) },
@@ -199,9 +201,20 @@ export default function SubscriberDetailsPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           {backLink}
-          <UnsubscribeDialog key={subscriber.id} subscriber={subscriber} />
+          {canUnsubscribe && (
+            <UnsubscribeDialog
+              key={`${subscriber.id}:${subscriber.refundableCharge?.chargeId ?? ""}`}
+              subscriber={subscriber}
+            />
+          )}
         </div>
       </header>
+
+      {!canUnsubscribe && unsubscribeError && (
+        <p role="alert" className="rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
+          {unsubscribeError}
+        </p>
+      )}
 
       {subscriber.status === "Unsubscribed" && subscriber.cancellation && (
         <div

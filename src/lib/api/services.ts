@@ -1,6 +1,6 @@
 import { serviceSchema, type ServiceFormValues } from "@/lib/validation/service";
 import type { Operator, Service, ServiceListItem, ServiceStatus } from "@/types/service";
-import { dotnetApiUrl } from "./urls";
+import { readStaffJson, requireStaffSuccess, type StaffRequest } from "./staffClient";
 
 type ServicePage = {
   items: ServiceListItem[];
@@ -9,47 +9,16 @@ type ServicePage = {
   pageSize: number;
 };
 
-type ProblemDetails = {
-  title?: string;
-  detail?: string;
-  errors?: Record<string, string[]>;
-};
-
-async function checkResponse(response: Response): Promise<void> {
-  if (response.ok) return;
-
-  if (response.status < 500 && response.headers.get("content-type")?.includes("json")) {
-    const problem: ProblemDetails | null = await response.json().catch(() => null);
-    const messages = Object.entries(problem?.errors ?? {}).flatMap(([field, errors]) =>
-      errors.map((message) => field ? `${field}: ${message}` : message),
-    );
-    const detail = messages.join(" ") || problem?.detail || problem?.title;
-    if (detail) throw new Error(detail);
-  }
-
-  throw new Error(`The .NET API returned HTTP ${response.status}.`);
+export function getOperators(request: StaffRequest, signal?: AbortSignal): Promise<Operator[]> {
+  return request("operators", readStaffJson<Operator[]>, { signal });
 }
 
-async function readResponse<T>(response: Response): Promise<T> {
-  await checkResponse(response);
-  return response.json();
-}
-
-export async function getOperators(signal?: AbortSignal): Promise<Operator[]> {
-  const response = await fetch(`${dotnetApiUrl}/operators`, { cache: "no-store", signal });
-  return readResponse(response);
-}
-
-export async function getServices(signal?: AbortSignal): Promise<ServiceListItem[]> {
+export async function getServices(request: StaffRequest, signal?: AbortSignal): Promise<ServiceListItem[]> {
   const services: ServiceListItem[] = [];
   let totalCount: number | undefined;
 
   for (let page = 1; ; page++) {
-    const response = await fetch(`${dotnetApiUrl}/services?page=${page}`, {
-      cache: "no-store",
-      signal,
-    });
-    const result = await readResponse<ServicePage>(response);
+    const result = await request(`services?page=${page}`, readStaffJson<ServicePage>, { signal });
     if (result.page !== page || !Number.isInteger(result.pageSize) || result.pageSize < 1 ||
         !Number.isInteger(result.totalCount) || result.totalCount < 0 || !Array.isArray(result.items)) {
       throw new Error("The .NET API returned an invalid services page.");
@@ -65,23 +34,22 @@ export async function getServices(signal?: AbortSignal): Promise<ServiceListItem
   }
 }
 
-export async function getServiceById(id: number, signal?: AbortSignal): Promise<Service | null> {
-  const response = await fetch(`${dotnetApiUrl}/services/${id}`, { cache: "no-store", signal });
-  if (response.status === 404) return null;
-  return readResponse(response);
+export function getServiceById(request: StaffRequest, id: number, signal?: AbortSignal): Promise<Service | null> {
+  return request(`services/${id}`, async (reply) =>
+    reply.status === 404 ? null : readStaffJson<Service>(reply), { signal });
 }
 
-async function writeService(
+function writeService(
+  request: StaffRequest,
   path: string,
   method: "POST" | "PUT" | "PATCH",
   payload: ServiceFormValues | { status: ServiceStatus },
 ): Promise<Service> {
-  const response = await fetch(`${dotnetApiUrl}/services${path}`, {
+  return request(`services${path}`, readStaffJson<Service>, {
     method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return readResponse(response);
 }
 
 // The schema selects only the fields accepted by CreateServiceRequest and UpdateServiceRequest.
@@ -91,19 +59,18 @@ function servicePayload(values: ServiceFormValues): ServiceFormValues {
   return parsed.data;
 }
 
-export function postService(values: ServiceFormValues) {
-  return writeService("", "POST", servicePayload(values));
+export function postService(request: StaffRequest, values: ServiceFormValues) {
+  return writeService(request, "", "POST", servicePayload(values));
 }
 
-export function putService(id: number, values: ServiceFormValues) {
-  return writeService(`/${id}`, "PUT", servicePayload(values));
+export function putService(request: StaffRequest, id: number, values: ServiceFormValues) {
+  return writeService(request, `/${id}`, "PUT", servicePayload(values));
 }
 
-export function patchServiceStatus(id: number, status: ServiceStatus) {
-  return writeService(`/${id}/status`, "PATCH", { status });
+export function patchServiceStatus(request: StaffRequest, id: number, status: ServiceStatus) {
+  return writeService(request, `/${id}/status`, "PATCH", { status });
 }
 
-export async function removeService(id: number): Promise<void> {
-  const response = await fetch(`${dotnetApiUrl}/services/${id}`, { method: "DELETE" });
-  await checkResponse(response);
+export function removeService(request: StaffRequest, id: number): Promise<void> {
+  return request(`services/${id}`, requireStaffSuccess, { method: "DELETE" });
 }

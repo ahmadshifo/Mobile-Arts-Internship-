@@ -12,9 +12,8 @@ import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { StaffAccessForm } from "./StaffAccessForm";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { fetchSubscriberById, unsubscribeSubscriber } from "@/store/subscribersSlice";
+import { unsubscribeSubscriber } from "@/store/subscribersSlice";
 import type { Subscriber, UnsubscribeInput } from "@/types/subscriber";
 
 const cancellationReasons = ["Customer request", "Operator request", "Suspected fraud", "Billing complaint"];
@@ -31,7 +30,7 @@ export function UnsubscribeDialog({ subscriber }: { subscriber: Subscriber }) {
   const [attempted, setAttempted] = useState(false);
 
   function changeOpen(next: boolean) {
-    if (busy) return;
+    if (busy || !subscriber.canUnsubscribe) return;
     if (next) {
       setReason("");
       setRefund(false);
@@ -41,7 +40,7 @@ export function UnsubscribeDialog({ subscriber }: { subscriber: Subscriber }) {
   }
 
   async function submit() {
-    if (busy) return;
+    if (busy || !subscriber.canUnsubscribe) return;
     setAttempted(true);
     if (!reason) return;
     const refundChargeId = refund && charge ? charge.chargeId : null;
@@ -121,12 +120,6 @@ export function UnsubscribeDialog({ subscriber }: { subscriber: Subscriber }) {
             </Button>
           </AlertDialogFooter>
         </form>
-        {attempted && request?.needsStaffAccess && (
-          <StaffAccessForm onSaved={() => {
-            setOpen(false);
-            void dispatch(fetchSubscriberById(subscriber.id));
-          }} />
-        )}
       </AlertDialogContent>
     </AlertDialog>
   );

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 
 import PageHeader from "@/components/layout/PageHeader";
-import { StaffAccessForm } from "@/components/subscribers/StaffAccessForm";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -205,13 +204,9 @@ export default function SubscribersPage() {
               </p>
             </div>
 
-            {request.needsStaffAccess ? (
-              <div className="mt-4"><StaffAccessForm onSaved={retry} /></div>
-            ) : (
-              <Button type="button" variant="outline" className="mt-4" onClick={retry}>
-                Retry
-              </Button>
-            )}
+            <Button type="button" variant="outline" className="mt-4" onClick={retry}>
+              Retry
+            </Button>
           </div>
         ) : (
           <section

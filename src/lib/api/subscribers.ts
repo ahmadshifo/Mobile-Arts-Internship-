@@ -1,8 +1,7 @@
 import type {
   Subscriber, SubscriberFilters, SubscriberPage, SubscriberRow, SubscriberStatus, UnsubscribeInput,
 } from "@/types/subscriber";
-import { staffError, staffHeaders } from "./staffAccess";
-import { dotnetApiUrl } from "./urls";
+import { readStaffJson, type StaffRequest } from "./staffClient";
 
 type ApiRow = Pick<SubscriberRow, "maskedPhoneNumber" | "subscribedAt" | "totalPaid"> & {
   subscriptionId: number;
@@ -68,28 +67,13 @@ function toDetail(detail: ApiDetail): Subscriber {
   };
 }
 
-async function readResponse<T>(response: Response): Promise<T> {
-  if (response.ok) return response.json();
-
-  if (response.status === 401) throw staffError("Enter a valid staff access token to continue.");
-  if (response.status === 403) throw staffError("This staff token lacks permission for this action.");
-
-  const problem: { detail?: string; errors?: Record<string, string[]> } | null =
-    await response.json().catch(() => null);
-  const validation = Object.values(problem?.errors ?? {}).flat().join(" ");
-  throw new Error(validation || problem?.detail || `The .NET API returned HTTP ${response.status}. Try again.`);
-}
-
-export async function getSubscribers(filters: SubscriberFilters, signal?: AbortSignal): Promise<SubscriberPage> {
+export async function getSubscribers(request: StaffRequest, filters: SubscriberFilters, signal?: AbortSignal): Promise<SubscriberPage> {
   const query = new URLSearchParams({ page: String(filters.page), pageSize: "8" });
   if (filters.phone) query.set("phone", filters.phone);
   if (filters.serviceId !== "all") query.set("serviceId", String(filters.serviceId));
   if (filters.status !== "All") query.set("status", filters.status === "Pending OTP" ? "PendingOtp" : filters.status);
 
-  const response = await fetch(`${dotnetApiUrl}/subscriptions?${query}`, {
-    headers: staffHeaders(), cache: "no-store", signal,
-  });
-  const { items, statusCounts, ...page } = await readResponse<ApiPage>(response);
+  const { items, statusCounts, ...page } = await request(`subscriptions?${query}`, readStaffJson<ApiPage>, { signal });
   return {
     ...page, items: items.map(toRow),
     counts: {
@@ -99,22 +83,18 @@ export async function getSubscribers(filters: SubscriberFilters, signal?: AbortS
   };
 }
 
-export async function getSubscriberById(id: number, signal?: AbortSignal): Promise<Subscriber | null> {
-  const response = await fetch(`${dotnetApiUrl}/subscriptions/${id}`, {
-    headers: staffHeaders(), cache: "no-store", signal,
-  });
-  if (response.status === 404) return null;
-  return toDetail(await readResponse<ApiDetail>(response));
+export function getSubscriberById(request: StaffRequest, id: number, signal?: AbortSignal): Promise<Subscriber | null> {
+  return request(`subscriptions/${id}`, async (reply) =>
+    reply.status === 404 ? null : toDetail(await readStaffJson<ApiDetail>(reply)), { signal });
 }
 
-export async function cancelSubscription(input: UnsubscribeInput, signal?: AbortSignal): Promise<Subscriber> {
+export function cancelSubscription(request: StaffRequest, input: UnsubscribeInput, signal?: AbortSignal): Promise<Subscriber> {
   const { id, requestId, ...body } = input;
-  const headers = staffHeaders();
-  headers.set("Content-Type", "application/json");
-  headers.set("Idempotency-Key", requestId);
-
-  const response = await fetch(`${dotnetApiUrl}/subscriptions/${id}/unsubscribe`, {
-    method: "POST", headers, body: JSON.stringify(body), cache: "no-store", signal,
+  return request(`subscriptions/${id}/unsubscribe`, async (reply) =>
+    toDetail(await readStaffJson<ApiDetail>(reply)), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Idempotency-Key": requestId },
+    body: JSON.stringify(body),
+    signal,
   });
-  return toDetail(await readResponse<ApiDetail>(response));
 }

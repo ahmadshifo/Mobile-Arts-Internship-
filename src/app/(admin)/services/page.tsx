@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 
+import { usePermission } from "@/components/auth/usePermission";
 import PageHeader from "@/components/layout/PageHeader";
 import { StatusSwitch } from "@/components/services/StatusSwitch";
 import { useOperators } from "@/components/services/useOperators";
@@ -73,6 +74,10 @@ const serviceTints = [
 export default function ServicesPage() {
   const dispatch = useAppDispatch();
   const lookup = useOperators();
+  const canEdit = usePermission("CanEditServices");
+  const canDelete = usePermission("CanDeleteServices");
+  const showActions = canEdit || canDelete;
+  const columnCount = showActions ? 8 : 7;
 
   const services = useAppSelector(selectFilteredServices);
   const search = useAppSelector(selectSearch);
@@ -85,6 +90,9 @@ export default function ServicesPage() {
 
   const [serviceToDelete, setServiceToDelete] =
     useState<ServiceListItem | null>(null);
+
+  // Discard the confirmation if a session refresh removes delete permission.
+  if (serviceToDelete && !canDelete) setServiceToDelete(null);
 
   const deleteRequest = useAppSelector((state) =>
     selectDeleteRequest(state, serviceToDelete?.id ?? null),
@@ -99,12 +107,13 @@ export default function ServicesPage() {
   }, [dispatch]);
 
   function openDeleteDialog(service: ServiceListItem) {
+    if (!canDelete) return;
     dispatch(clearDeleteError(service.id));
     setServiceToDelete(service);
   }
 
   async function handleDelete() {
-    if (!serviceToDelete || isDeleting) {
+    if (!canDelete || !serviceToDelete || isDeleting) {
       return;
     }
 
@@ -120,7 +129,7 @@ export default function ServicesPage() {
       <PageHeader
         title="Services"
         description="Content services billed through mobile operators"
-        actions={
+        actions={canEdit && (
           <Button
             asChild
             className="h-11 rounded-[10px] px-[18px] hover:bg-teal-800"
@@ -130,7 +139,7 @@ export default function ServicesPage() {
               Create service
             </Link>
           </Button>
-        }
+        )}
       />
 
       <main className="space-y-5 px-4 py-7 sm:px-8">
@@ -253,9 +262,7 @@ export default function ServicesPage() {
                       Subscribers
                     </TableHead>
                     <TableHead className="pl-5">Status</TableHead>
-                    <TableHead className="px-5 text-right">
-                      Actions
-                    </TableHead>
+                    {showActions && <TableHead className="px-5 text-right">Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
 
@@ -263,7 +270,7 @@ export default function ServicesPage() {
                   {showSkeleton ? (
                     Array.from({ length: 5 }, (_, rowIndex) => (
                       <TableRow key={rowIndex}>
-                        {Array.from({ length: 8 }, (_, columnIndex) => (
+                        {Array.from({ length: columnCount }, (_, columnIndex) => (
                           <TableCell
                             key={columnIndex}
                             className="px-5 py-5"
@@ -275,7 +282,7 @@ export default function ServicesPage() {
                     ))
                   ) : services.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={8} className="h-48 text-center">
+                      <TableCell colSpan={columnCount} className="h-48 text-center">
                         <div className="flex flex-col items-center gap-3 py-6">
                           <p className="font-semibold text-foreground">
                             {hasActiveFilters
@@ -283,11 +290,13 @@ export default function ServicesPage() {
                               : "No services yet"}
                           </p>
 
-                          <p className="text-sm text-muted-foreground">
-                            {hasActiveFilters
-                              ? "Try another search or clear your filters."
-                              : "Create your first service to get started."}
-                          </p>
+                          {(hasActiveFilters || canEdit) && (
+                            <p className="text-sm text-muted-foreground">
+                              {hasActiveFilters
+                                ? "Try another search or clear your filters."
+                                : "Create your first service to get started."}
+                            </p>
+                          )}
 
                           {hasActiveFilters ? (
                             <Button
@@ -297,7 +306,7 @@ export default function ServicesPage() {
                             >
                               Clear filters
                             </Button>
-                          ) : (
+                          ) : canEdit && (
                             <Button asChild>
                               <Link href="/services/new">
                                 Create service
@@ -362,47 +371,38 @@ export default function ServicesPage() {
                           <StatusSwitch service={service} />
                         </TableCell>
 
-                        <TableCell className="px-5">
-                          <div className="flex justify-end gap-1">
-                            <Button
-                                asChild
-                                variant="ghost"
-                                size="icon"
-                            >
-                            <Link
-                                href={`/services/${service.id}/edit`}
-                                aria-label={`Edit ${service.name}`}
-                            >
+                        {showActions && (
+                          <TableCell className="px-5">
+                            <div className="flex justify-end gap-1">
+                              {canEdit && (
+                                <Button asChild variant="ghost" size="icon">
+                                  <Link
+                                    href={`/services/${service.id}/edit`}
+                                    aria-label={`Edit ${service.name}`}
+                                  >
                                     <Pencil className="size-4" aria-hidden="true" />
-                                </Link>
-                            </Button>
-
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              aria-label={`Delete ${service.name}`}
-                              disabled={
-                                Boolean(
-                                  requests.deleteService[service.id]
-                                    ?.loading,
-                                ) ||
-                                Boolean(
-                                  requests.toggleServiceStatus[
-                                    service.id
-                                  ]?.loading,
-                                )
-                              }
-                              onClick={() => openDeleteDialog(service)}
-                              className="text-muted-foreground hover:bg-red-50 hover:text-red-700"
-                            >
-                              <Trash2
-                                className="size-4"
-                                aria-hidden="true"
-                              />
-                            </Button>
-                          </div>
-                        </TableCell>
+                                  </Link>
+                                </Button>
+                              )}
+                              {canDelete && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Delete ${service.name}`}
+                                  disabled={
+                                    Boolean(requests.deleteService[service.id]?.loading) ||
+                                    Boolean(requests.toggleServiceStatus[service.id]?.loading)
+                                  }
+                                  onClick={() => openDeleteDialog(service)}
+                                  className="text-muted-foreground hover:bg-red-50 hover:text-red-700"
+                                >
+                                  <Trash2 className="size-4" aria-hidden="true" />
+                                </Button>
+                              )}
+                            </div>
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))
                   )}
@@ -413,7 +413,7 @@ export default function ServicesPage() {
         )}
 
         <AlertDialog
-          open={serviceToDelete !== null}
+          open={canDelete && serviceToDelete !== null}
           onOpenChange={(open) => {
             if (!open && !isDeleting) {
               setServiceToDelete(null);

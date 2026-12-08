@@ -1,8 +1,8 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 
 import { cancelSubscription, getSubscriberById, getSubscribers } from "@/lib/api/subscribers";
-import { staffAccessError } from "@/lib/api/staffAccess";
 import type { Subscriber, SubscriberFilters, SubscriberPage, UnsubscribeInput } from "@/types/subscriber";
+import { createStaffRequest, type StaffThunkConfig } from "./slices/authSlice";
 import type { RootState } from "./store";
 
 type RequestStatus = "idle" | "loading" | "succeeded" | "failed";
@@ -11,12 +11,11 @@ type RequestState = {
   status: RequestStatus;
   error: string | null;
   requestId: string | null;
-  needsStaffAccess?: boolean;
 };
 
 type SubscribersState = {
   unsubscribeRequests: Partial<
-    Record<number, { loading: boolean; error: string | null; needsStaffAccess?: boolean }>
+    Record<number, { loading: boolean; error: string | null }>
   >;
   page: SubscriberPage | null;
   listRevision: number;
@@ -40,24 +39,29 @@ const initialState: SubscribersState = {
   detailRequest: initialRequest(),
 };
 
-export const fetchSubscribers = createAsyncThunk(
+type SubscriberThunkConfig = StaffThunkConfig & {
+  state: StaffThunkConfig["state"] & { subscribers: SubscribersState };
+};
+
+export const fetchSubscribers = createAsyncThunk<SubscriberPage, SubscriberFilters, SubscriberThunkConfig>(
   "subscribers/fetchSubscribers",
-  (filters: SubscriberFilters, { signal }) => getSubscribers(filters, signal),
+  (filters, context) => getSubscribers(createStaffRequest(context), filters, context.signal),
 );
 
-export const fetchSubscriberById = createAsyncThunk(
+export const fetchSubscriberById = createAsyncThunk<Subscriber | null, number, SubscriberThunkConfig>(
   "subscribers/fetchSubscriberById",
-  (id: number, { signal }) => getSubscriberById(id, signal),
+  (id, context) => getSubscriberById(createStaffRequest(context), id, context.signal),
 );
 export const unsubscribeSubscriber = createAsyncThunk<
   Subscriber,
-  UnsubscribeInput
+  UnsubscribeInput,
+  SubscriberThunkConfig
 >(
   "subscribers/unsubscribe",
-  (input, { signal }) => cancelSubscription(input, signal),
+  (input, context) => cancelSubscription(createStaffRequest(context), input, context.signal),
   {
     condition: ({ id }, { getState }) => {
-      const state = getState() as RootState;
+      const state = getState();
       return !state.subscribers.unsubscribeRequests[id]?.loading;
     },
   },
@@ -95,7 +99,6 @@ const subscribersSlice = createSlice({
       state.unsubscribeRequests[id] = {
         loading: false,
         error: action.error.message || "Couldn’t unsubscribe. Please try again.",
-        needsStaffAccess: action.error.name === staffAccessError,
       };
     });
     builder
@@ -125,7 +128,6 @@ const subscribersSlice = createSlice({
               status: "failed",
               error: action.error.message ?? "Could not load subscribers.",
               requestId: null,
-              needsStaffAccess: action.error.name === staffAccessError,
             };
       })
       .addCase(fetchSubscriberById.pending, (state, action) => {
@@ -156,7 +158,6 @@ const subscribersSlice = createSlice({
               status: "failed",
               error: action.error.message ?? "Could not load subscriber.",
               requestId: null,
-              needsStaffAccess: action.error.name === staffAccessError,
             };
       });
   },

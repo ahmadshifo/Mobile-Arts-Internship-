@@ -35,7 +35,7 @@ Open two PowerShell terminals, each starting in `task_1`. Use port 3002 for the 
 
 **Terminal 1 — .NET API and MySQL**
 
-When using the review database, start the API from the same PowerShell session where you set `ConnectionStrings__MobiBox`. To use a local staff token, run the staff setup below in that session before starting the API.
+When using the review database, start the API from the same PowerShell session where you set `ConnectionStrings__MobiBox`. Configure the first Admin and JWT signing key before starting the API. [First staff Admin](../backend/README.md#first-staff-admin)
 
 ```powershell
 if ((Get-Service MySQL84).Status -ne 'Running') { Start-Service MySQL84 }
@@ -49,7 +49,7 @@ Set-Location .\frontend
 npm.cmd run dev -- --port 3002
 ```
 
-Open the local [Services](http://localhost:3002/services), [Subscribers](http://localhost:3002/subscribers), or [Checkout](http://localhost:3002/checkout/mobile-number) page.
+Open [Staff sign in](http://localhost:3002/login), [Services](http://localhost:3002/services), [Subscribers](http://localhost:3002/subscribers), or [Checkout](http://localhost:3002/checkout/mobile-number).
 
 ## Verify checkout on Windows
 
@@ -62,38 +62,23 @@ $env:DOTNET_ENVIRONMENT = 'Development'
 dotnet run --project .\backend\src\MobiBoxLite.API -c Release --no-launch-profile -- read-development-sms '+96555502918'
 ```
 
-Refresh the receipt and note its subscription ID and trial date. Open Subscribers with a staff token and search for `96555918`. The matching detail should show the same subscription ID and agreed price. In a private browser window, open `/checkout/subscribed` directly to see the recovery link.
+Refresh the receipt and note its subscription ID and trial date. Sign in as staff, then open Subscribers and search for `96555918`. The matching detail should show the same subscription ID and agreed price. In a private browser window, open `/checkout/subscribed` directly to see the recovery link.
 
-## Staff access for Subscribers
+## Staff sessions
 
-Use a bearer token from the configured staff issuer. Subscribers requires `subscriptions:read`. Cancellation also requires `subscriptions:cancel` and a staff subject. Refunds also require `subscriptions:refund`. Paste the token in the Subscribers access form. It stays in that browser tab's session across refreshes.
+Sign in with a review staff account. The Services and Subscribers routes wait for the API to resolve the session before showing staff content. Reload restores the session with the API's HttpOnly refresh cookie. The access token lives in Redux memory.
 
-For a local review, use the review database and checkout instructions in the backend README. If you need a local token with all three permissions, run this in the API terminal before starting the Development API. It configures a temporary issuer and signs a short-lived token with a fresh key.
+To check an Admin-created account, open Subscribers while signed out and use the initial password at **Staff sign in**. Reload the **Password change required** page, enter the initial password and a new one, then sign in again with the new password. Expect Subscribers to open. To change an existing password or sign out, open the account menu in the sidebar and select **Change password** or **Log out**. After logout, Back and reload should require sign-in. Public Checkout opens at its own current step.
+
+All staff roles can view Services and Subscribers. Admins and Editors can create, edit, and change service status. Admins can also delete services and unsubscribe active customers. The refund option appears when the API returns an eligible charge.
+
+Admins can open **Users** to create staff and change another account's role or enabled status. To check the setup, create a review Editor, sign out, and sign in with the Editor's initial password. Complete the password change and sign in again. As Admin, reopen Users to see the recorded last login, disable the review account, and reload to confirm the status.
+
+The AUTH-08 through AUTH-11 browser checks use Edge, the installed frontend dependencies, and a disposable schema on the configured local MySQL server. Run them from `task_1`.
 
 ```powershell
-$env:Authentication__Schemes__Bearer__ValidIssuer = 'mobibox-local-review'
-$env:Authentication__Schemes__Bearer__ValidAudience = 'urn:mobibox:review'
-$env:Authentication__Schemes__Bearer__SigningKeys__0__Issuer = $env:Authentication__Schemes__Bearer__ValidIssuer
-$reviewKey = New-Object byte[] 32
-$reviewRng = [Security.Cryptography.RandomNumberGenerator]::Create()
-$reviewRng.GetBytes($reviewKey)
-$reviewRng.Dispose()
-$env:Authentication__Schemes__Bearer__SigningKeys__0__Value = [Convert]::ToBase64String($reviewKey)
-@'
-const { createHmac } = require('node:crypto');
-const env = process.env;
-const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
-const payload = {
-  iss: env.Authentication__Schemes__Bearer__ValidIssuer,
-  aud: env.Authentication__Schemes__Bearer__ValidAudience,
-  sub: 'local-reviewer',
-  exp: Math.floor(Date.now() / 1000) + 3600,
-  permission: ['subscriptions:read', 'subscriptions:cancel', 'subscriptions:refund']
-};
-const unsigned = encode({ alg: 'HS256', typ: 'JWT' }) + '.' + encode(payload);
-const key = Buffer.from(env.Authentication__Schemes__Bearer__SigningKeys__0__Value, 'base64');
-console.log(unsigned + '.' + createHmac('sha256', key).update(unsigned).digest('base64url'));
-'@ | node
+npm.cmd ci --prefix .\backend\checks\AUTH05
+dotnet run --project .\backend\checks\AUTH08
 ```
 
 ### Follow checkout through renewal and refund

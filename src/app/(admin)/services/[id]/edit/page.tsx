@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { CheckCircle2, Trash2 } from "lucide-react";
 
+import { usePermission } from "@/components/auth/usePermission";
 import PageHeader from "@/components/layout/PageHeader";
 import { ServiceForm } from "@/components/services/ServiceForm";
 import {
@@ -50,6 +51,7 @@ import type { Service } from "@/types/service";
 export default function EditServicePage() {
   const params = useParams<{ id: string }>();
   const dispatch = useAppDispatch();
+  const canDelete = usePermission("CanDeleteServices");
 
   const id = Number(params.id);
   const isValidId = Number.isSafeInteger(id) && id > 0;
@@ -71,11 +73,13 @@ export default function EditServicePage() {
   const [deletedService, setDeletedService] =
     useState<Service | null>(null);
 
+  if (deleteDialogId !== null && !canDelete) setDeleteDialogId(null);
+
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
   const deletedHeadingRef = useRef<HTMLHeadingElement>(null);
 
   const isDeleting = deleteRequest?.loading ?? false;
-  const deleteDialogOpen = deleteDialogId === id;
+  const deleteDialogOpen = canDelete && deleteDialogId === id;
   const hasDeleted = deletedService?.id === id;
 
   useEffect(() => {
@@ -106,6 +110,7 @@ export default function EditServicePage() {
   }
 
   function openDeleteDialog() {
+    if (!canDelete) return;
     dispatch(clearDeleteError(id));
     setConfirmation("");
     setDeleteDialogId(id);
@@ -113,6 +118,7 @@ export default function EditServicePage() {
 
   async function handleDelete() {
     if (
+      !canDelete ||
       confirmation !== "DELETE" ||
       isDeleting ||
       updateRequest.loading ||
@@ -286,16 +292,18 @@ export default function EditServicePage() {
               {service.status}
             </Badge>
 
-            <Button
-              ref={deleteButtonRef}
-              type="button"
-              variant="destructive"
-              disabled={updateRequest.loading || isDeleting}
-              onClick={openDeleteDialog}
-            >
-              <Trash2 className="size-4" aria-hidden="true" />
-              Delete service
-            </Button>
+            {canDelete && (
+              <Button
+                ref={deleteButtonRef}
+                type="button"
+                variant="destructive"
+                disabled={updateRequest.loading || isDeleting}
+                onClick={openDeleteDialog}
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+                Delete service
+              </Button>
+            )}
           </div>
         }
       />

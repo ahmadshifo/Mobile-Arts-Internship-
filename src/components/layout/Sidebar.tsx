@@ -2,11 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Box, Layers, Monitor, Users } from "lucide-react";
+import { Box, ChevronDown, KeyRound, Layers, LogOut, Monitor, UserRoundCog, Users } from "lucide-react";
+import { DropdownMenu } from "radix-ui";
+import { usePermission } from "@/components/auth/usePermission";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { staffChangePasswordUrl } from "@/lib/staffSession";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { logout } from "@/store/slices/authSlice";
+
+const accountMenuItem = "flex cursor-default items-center gap-2 rounded-md px-3 py-2.5 text-sm outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const user = useAppSelector((state) => state.auth.user);
+  const canManageUsers = usePermission("CanManageUsers");
+  const dispatch = useAppDispatch();
 
   return (
     <aside
@@ -30,6 +41,7 @@ export default function Sidebar() {
         {[
             { href: "/services", label: "Services", icon: Layers },
             { href: "/subscribers", label: "Subscribers", icon: Users },
+            ...(canManageUsers ? [{ href: "/users", label: "Users", icon: UserRoundCog }] : []),
         ].map(({ href, label, icon: Icon }) => {
             const exact = pathname === href;
             const active = exact || pathname.startsWith(href + "/");
@@ -71,16 +83,45 @@ export default function Sidebar() {
         </Button>
       </nav>
 
-      <div className="flex items-center gap-2.5 rounded-xl bg-sidebar-accent p-3 lg:mt-auto">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-700 text-sm font-semibold text-white">
-          TA
-        </span>
-
-        <div className="text-[13px]">
-          <p className="font-semibold text-white">Trainee Admin</p>
-          <p>Administrator</p>
+      {user && (
+        <div className="lg:mt-auto">
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                aria-label={`${user.fullName}, ${user.role}, account menu`}
+                className="h-auto w-full justify-between gap-2 rounded-xl bg-sidebar-accent p-3 text-left hover:bg-slate-700 hover:text-white aria-expanded:bg-slate-700 aria-expanded:text-white"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-[13px] font-semibold text-white">{user.fullName}</span>
+                  <Badge variant="secondary" className="mt-1">{user.role}</Badge>
+                </span>
+                <ChevronDown aria-hidden="true" />
+              </Button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                sideOffset={6}
+                collisionPadding={12}
+                align="end"
+                className="z-50 min-w-48 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md"
+              >
+                <DropdownMenu.Item asChild className={accountMenuItem}>
+                  <Link href={staffChangePasswordUrl(pathname)}>
+                    <KeyRound className="size-4" aria-hidden="true" />
+                    Change password
+                  </Link>
+                </DropdownMenu.Item>
+                <DropdownMenu.Item className={accountMenuItem} onSelect={() => void dispatch(logout())}>
+                  <LogOut className="size-4" aria-hidden="true" />
+                  Log out
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
         </div>
-      </div>
+      )}
     </aside>
   );
 }
