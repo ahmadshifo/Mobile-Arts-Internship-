@@ -1,0 +1,13 @@
+services:
+  api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Cors__FrontendOrigins__0: https://${DOMAIN:?Set DOMAIN in .env for production}
+
+  proxy:
+    environment:
+      CADDY_SITE: ${DOMAIN:?Set DOMAIN in .env for production}
+    ports:
+      - "80:8080"
+      - "443:8443"
+      - "443:8443/udp"

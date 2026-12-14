@@ -1,0 +1,26 @@
+services:
+  db:
+    networks:
+      database:
+      developer:
+    ports:
+      - "127.0.0.1:${DEV_MYSQL_PORT:-3306}:3306"
+
+  api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Cors__FrontendOrigins__2: http://localhost
+      Cors__FrontendOrigins__3: http://localhost:${DEV_API_PORT:-8080}
+    networks:
+      application:
+      database:
+      developer:
+    ports:
+      - "127.0.0.1:${DEV_API_PORT:-8080}:8080"
+
+  proxy:
+    ports:
+      - "127.0.0.1:80:8080"
+
+networks:
+  developer:

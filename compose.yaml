@@ -1,0 +1,133 @@
+x-database-client: &database-client
+  Database__Host: db
+  Database__Name: ${MYSQL_DATABASE:-mobibox_lite}
+  Database__User: ${MYSQL_USER:-mobibox}
+  Database__Password: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+
+x-service-defaults: &service-defaults
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+services:
+  db:
+    <<: *service-defaults
+    image: mysql:8
+    user: "999:999"
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-mobibox_lite}
+      MYSQL_USER: ${MYSQL_USER:-mobibox}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_ROOT_HOST: localhost
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks: [database]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          export MYSQL_PWD="$$MYSQL_PASSWORD";
+          mysqladmin --protocol=tcp -h 127.0.0.1 --user="$$MYSQL_USER" ping --silent &&
+          mysql --protocol=tcp -h 127.0.0.1
+          --user="$$MYSQL_USER" --database="$$MYSQL_DATABASE" --execute="SELECT 1" >/dev/null
+      start_period: 45s
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  migrator:
+    <<: *service-defaults
+    restart: "no"
+    build:
+      context: ./backend
+      target: migrator
+    environment:
+      <<: *database-client
+      DOTNET_ENVIRONMENT: Production
+    networks: [database]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *service-defaults
+    build:
+      context: ./backend
+      target: api
+    environment:
+      <<: *database-client
+      ASPNETCORE_ENVIRONMENT: Production
+      ReverseProxy__Address: ${PROXY_IP:-172.30.56.2}
+      DataProtection__KeysPath: /var/lib/mobibox/keys
+      Jwt__SigningKey: ${Jwt__SigningKey:?Set Jwt__SigningKey in .env}
+      Jwt__Issuer: ${Jwt__Issuer:-MobiBoxLite}
+      Jwt__Audience: ${Jwt__Audience:-MobiBoxLite.Staff}
+      Auth__BootstrapAdmin__Email: ${Auth__BootstrapAdmin__Email:?Set Auth__BootstrapAdmin__Email in .env}
+      Auth__BootstrapAdmin__FullName: ${Auth__BootstrapAdmin__FullName:-MobiBox Administrator}
+      Auth__BootstrapAdmin__Password: ${Auth__BootstrapAdmin__Password:?Set Auth__BootstrapAdmin__Password in .env}
+    volumes:
+      - data_protection:/var/lib/mobibox/keys
+    networks: [application, database]
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/health"]
+      start_period: 20s
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  frontend:
+    <<: *service-defaults
+    build: ./frontend
+    environment:
+      API_INTERNAL_URL: http://api:8080
+    networks: [application]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:3000/api/health"]
+      start_period: 10s
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  proxy:
+    <<: *service-defaults
+    image: caddy:2-alpine
+    user: "10001:10001"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      edge:
+      application:
+        ipv4_address: ${PROXY_IP:-172.30.56.2}
+    depends_on:
+      frontend:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8081/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+networks:
+  edge:
+  application:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${APP_SUBNET:-172.30.56.0/24}
+  database:
+    internal: true
+
+volumes:
+  mysql_data:
+  data_protection:
+  caddy_data:
+  caddy_config:

@@ -1,5 +1,7 @@
-using Microsoft.EntityFrameworkCore;
+using System.Net;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
 using MobiBoxLite.Application.Interfaces;
 using MobiBoxLite.Application.Services;
 using MobiBoxLite.API.Configuration;
@@ -12,13 +14,31 @@ var seedDevelopment = args.FirstOrDefault() == "seed-development";
 var readSms = args.FirstOrDefault() == "read-development-sms";
 var runBilling = args.FirstOrDefault() == "run-development-billing";
 var builder = WebApplication.CreateBuilder(seedDevelopment || readSms || runBilling ? [] : args);
-builder.Services.AddDataProtection().SetApplicationName("MobiBoxLite.Checkout");
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("MobiBoxLite.Checkout");
+if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+
+var reverseProxyAddress = builder.Configuration["ReverseProxy:Address"];
+if (!string.IsNullOrEmpty(reverseProxyAddress))
+{
+    if (!IPAddress.TryParse(reverseProxyAddress, out var proxyIp))
+        throw new InvalidOperationException("ReverseProxy:Address must be the IP address of the trusted proxy.");
+
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+        options.KnownProxies.Add(proxyIp);
+    });
+}
+
 if (builder.Environment.IsDevelopment())
     builder.Services.AddSingleton<ICheckoutSms, DevelopmentSmsInbox>();
 else
     builder.Services.AddSingleton<ICheckoutSms, UnavailableCheckoutSms>();
-var connectionString = builder.Configuration.GetConnectionString("MobiBox")
-    ?? throw new InvalidOperationException("Set ConnectionStrings:MobiBox for the API project.");
+var connectionString = DatabaseConfiguration.GetConnectionString(builder.Configuration)
+    ?? throw new InvalidOperationException("Set ConnectionStrings:MobiBox or the Database settings for the API project.");
 builder.Services.AddInfrastructure(connectionString);
 if (readSms)
 {
@@ -60,6 +80,7 @@ if (!runBilling)
 builder.Services.AddBilling(builder.Environment, builder.Configuration, runBilling, runBilling ? args.ElementAtOrDefault(1) : null);
 builder.Services.AddScoped<ICheckoutManager, CheckoutManager>();
 builder.Services.AddServiceHttp(builder.Configuration);
+builder.Services.AddHealthChecks().AddCheck<MySqlHealthCheck>("mysql");
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
@@ -74,6 +95,9 @@ if (runBilling)
     return;
 }
 
+if (!string.IsNullOrEmpty(reverseProxyAddress))
+    app.UseForwardedHeaders();
+
 app.UseExceptionHandler();
 
 // Configure the HTTP request pipeline.
@@ -83,7 +107,9 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference().RequireAuthorization(StaffAuthorization.CanManageUsers);
 }
 
-app.UseHttpsRedirection();
+if (string.IsNullOrEmpty(reverseProxyAddress))
+    app.UseHttpsRedirection();
+
 app.UseRouting();
 app.UseCors(ServiceHttpConfiguration.NextJsCorsPolicy);
 
@@ -91,5 +117,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthChecks("/health").AllowAnonymous();
 
 app.Run();

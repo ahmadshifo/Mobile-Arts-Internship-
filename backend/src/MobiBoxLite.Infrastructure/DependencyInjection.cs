@@ -11,8 +11,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString)
     {
-        var serverVersion = new MySqlServerVersion(new Version(8, 4, 13));
-        services.AddDbContext<MobiBoxDbContext>(options => options.UseMySql(connectionString, serverVersion));
+        services.AddDbContext<MobiBoxDbContext>(options => options.UseMobiBoxMySql(connectionString));
         services.AddStaffIdentity();
         services.AddScoped<IServiceRepository, ServiceRepository>();
         services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
@@ -22,4 +21,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         return services;
     }
+
+    public static DbContextOptionsBuilder UseMobiBoxMySql(this DbContextOptionsBuilder options, string? connectionString) =>
+        options.UseMySql(connectionString, new MySqlServerVersion(new Version(8, 4, 13)));
 }

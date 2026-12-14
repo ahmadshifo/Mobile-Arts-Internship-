@@ -16,7 +16,9 @@ export class StaffApiError extends Error {
 // All staff API requests use the configured origin and API path. Redirects cannot
 // carry the staff request to a different endpoint.
 export function sendStaffRequest(path: string, init: RequestInit = {}, token?: string | null) {
-  const base = new URL(dotnetApiUrl + "/");
+  const base = dotnetApiUrl === "/api"
+    ? new URL("/api/", window.location.origin)
+    : new URL(dotnetApiUrl + "/");
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname);
   const url = new URL(path, base);
   if ((base.protocol !== "https:" && !(local && base.protocol === "http:"))

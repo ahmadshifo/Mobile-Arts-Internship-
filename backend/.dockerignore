@@ -1,0 +1,11 @@
+**/bin
+**/obj
+**/node_modules
+**/.next
+**/.env*
+**/.git
+**/.vs
+**/*.pfx
+**/*.pem
+checks/
+docs/

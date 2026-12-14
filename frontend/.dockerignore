@@ -1,0 +1,11 @@
+**/bin
+**/obj
+**/node_modules
+**/.next
+**/.env*
+**/.git
+**/*.pem
+**/*.pfx
+**/*.tsbuildinfo
+out/
+coverage/

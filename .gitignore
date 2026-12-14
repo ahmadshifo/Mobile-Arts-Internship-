@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+**/[Bb]in/
+**/[Oo]bj/
+**/node_modules/
+**/.vs/
+**/.next/
+backups/

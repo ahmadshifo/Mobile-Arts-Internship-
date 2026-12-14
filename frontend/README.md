@@ -24,7 +24,7 @@ if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
 Configure the .NET API address in `frontend/.env.local`.
 
 ```dotenv
-NEXT_PUBLIC_DOTNET_API_URL=http://localhost:5284/api
+NEXT_PUBLIC_API_URL=http://localhost:5284/api
 ```
 
 Restart the frontend after changing the address. A production build embeds the configured public URL. Use the same hostname and scheme for both apps so the browser can send the checkout cookie across ports.
@@ -145,4 +145,12 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-For a production-mode preview, use `npm.cmd run start -- --port 3002` after the build.
+For a production-mode preview, run the standalone server from PowerShell after the build.
+
+```powershell
+Copy-Item public .next/standalone/ -Recurse -Force
+Copy-Item .next/static .next/standalone/.next/ -Recurse -Force
+$env:PORT = '3002'
+$env:HOSTNAME = '127.0.0.1'
+node .next/standalone/server.js
+```

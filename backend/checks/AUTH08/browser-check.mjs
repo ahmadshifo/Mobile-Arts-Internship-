@@ -20,7 +20,7 @@ const refreshPath = api + "/api/auth/refresh";
 const next = join(frontend, "node_modules", "next", "dist", "bin", "next");
 mkdirSync(workDirectory, { recursive: true });
 const scratch = mkdtempSync(join(workDirectory, "auth08-"));
-const env = { ...process.env, NEXT_PUBLIC_DOTNET_API_URL: api + "/api", NEXT_TELEMETRY_DISABLED: "1" };
+const env = { ...process.env, NEXT_PUBLIC_API_URL: api + "/api", NEXT_TELEMETRY_DISABLED: "1" };
 let browser;
 let server;
 let stage = "build isolated frontend";
