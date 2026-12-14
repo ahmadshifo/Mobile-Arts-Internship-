@@ -3,7 +3,7 @@ import { staffRoles, type CreateStaffAccount, type StaffAccount, type StaffAccou
 import { readStaffJson, type StaffRequest } from "./staffClient";
 
 const account = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   email: z.string(),
   fullName: z.string(),
   role: z.enum(staffRoles).nullable(),

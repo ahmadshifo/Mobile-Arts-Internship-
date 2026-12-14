@@ -18,7 +18,7 @@ const createInput = z.object({
   fullName: z.string().trim().min(1, "Enter the full name.").max(160, "Use at most 160 characters."),
   email: z.string().trim().email("Enter a valid email address.").max(256, "Use at most 256 characters."),
   initialPassword: staffPassword,
-  role: z.enum(staffRoles, { errorMap: () => ({ message: "Choose a role." }) }),
+  role: z.enum(staffRoles, { error: "Choose a role." }),
 });
 
 const inputFields = [

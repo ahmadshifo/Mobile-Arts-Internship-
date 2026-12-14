@@ -13,22 +13,17 @@ export const serviceSchema = z.object({
     .max(120, "Max 120 characters.")
     .optional(),
 
-  operatorId: z.number({
-    required_error: "Choose an operator.",
-    invalid_type_error: "Choose an operator.",
-  }).int("Choose an operator.").positive("Choose an operator."),
+  operatorId: z.number({ error: "Choose an operator." })
+    .int("Choose an operator.").positive("Choose an operator."),
 
   price: z.coerce
-    .number({ invalid_type_error: "Enter a price." })
+    .number<number>({ error: "Enter a price." })
     .gt(0, "Price must be greater than 0.")
     .max(50, "Price can’t be more than $50."),
 
   cycle: z.enum(BILLING_CYCLES),
 
-  trialDays: z.coerce.number().refine(
-    (value): value is 0 | 1 | 3 | 7 =>
-      [0, 1, 3, 7].includes(value),
-  ),
+  trialDays: z.coerce.number<number>().pipe(z.literal([0, 1, 3, 7])),
 
   keyword: z
     .string()
