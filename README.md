@@ -48,10 +48,12 @@ Development publishes the API on `127.0.0.1:8080` and MySQL on `127.0.0.1:3306`.
 | Root `.env` | `Auth__BootstrapAdmin__Email`, `Auth__BootstrapAdmin__FullName`, `Auth__BootstrapAdmin__Password` | Create the first Admin when the staff store is empty. Change an existing Admin's password through the app. |
 | Root `.env` | `DOMAIN` | Required in production. Use a DNS hostname such as `mobibox.example.com`. Caddy uses it for TLS and the API uses its HTTPS origin for browser authentication. |
 | Root `.env` | `DEV_API_PORT`, `DEV_MYSQL_PORT` | Host port overrides for development. |
-| Root `.env` | `APP_SUBNET`, `PROXY_IP` | Internal application network and the proxy IP the API trusts for forwarded headers. Change both together if the default subnet overlaps a local network. |
+| Root `.env` | `APP_SUBNET`, `APP_DYNAMIC_RANGE`, `PROXY_IP` | Internal application subnet, range for automatic IP allocation, and the static proxy address trusted by the API. Set all three together if the default subnet overlaps a local network. |
 | Compose | `Database__Host`, `Database__Name`, `Database__User`, `Database__Password` | Build the MySQL connection string at runtime. The existing `ConnectionStrings__MobiBox` setting remains available for direct .NET development. |
 | Compose | `ASPNETCORE_ENVIRONMENT`, `DOTNET_ENVIRONMENT`, `Cors__FrontendOrigins__0`, `Cors__FrontendOrigins__2`, `Cors__FrontendOrigins__3`, `ReverseProxy__Address`, `DataProtection__KeysPath`, `CADDY_SITE`, `API_INTERNAL_URL` | Select the API environment and origins, trust Caddy, store Data Protection keys in a volume, and let Next.js reach the API internally at `http://api:8080`. |
 | Frontend build | `NEXT_PUBLIC_API_URL` | The Docker build embeds `/api`. A directly run frontend can use an absolute value in `frontend/.env.local`. |
+
+Choose `APP_DYNAMIC_RANGE` as a CIDR range inside `APP_SUBNET`, with `PROXY_IP` elsewhere in the same subnet. This reserves the proxy address for Caddy. For an existing `.env` using the default subnet, add `APP_DYNAMIC_RANGE=172.30.56.128/26`. Run `docker compose down` with your usual Compose files and project name, then start Compose again to recreate the application network and reattach the named volumes.
 
 Keep `.env` private and restrict permissions on the Linux server with `chmod 600 .env`. MySQL uses the initialization variables when creating a fresh volume. Rotate existing database credentials in MySQL and update `.env` together.
 

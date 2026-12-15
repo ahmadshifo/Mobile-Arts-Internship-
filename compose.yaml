@@ -123,6 +123,7 @@ networks:
     ipam:
       config:
         - subnet: ${APP_SUBNET:-172.30.56.0/24}
+          ip_range: ${APP_DYNAMIC_RANGE:-${APP_SUBNET:-172.30.56.128/26}}
   database:
     internal: true
 
