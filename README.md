@@ -39,6 +39,10 @@ Open [http://localhost](http://localhost) and sign in with the configured first 
 
 Development publishes the API on `127.0.0.1:8080` and MySQL on `127.0.0.1:3306`. The Development OpenAPI document and Scalar UI are at `/openapi/v1.json` and `/scalar/v1` on the API port. Both endpoints require the existing Admin authorization. The [frontend guide](frontend/README.md) and [backend guide](backend/README.md) cover running without Docker.
 
+## Check production HTTPS on Windows
+
+With the local stack running, run `& .\deploy\Test-LocalHttps.ps1` from regular PowerShell and enter your existing MobiBox Lite Admin login. The script temporarily runs the production Compose settings on `localhost`, verifies Caddy's local certificate, checks the refresh cookie and session renewal, and restores the development stack. The check binds port 443 to loopback and needs that port available. Use a Linux test host and its DNS name for public certificate verification.
+
 ## Environment variables
 
 | Where to set it | Variables | Purpose |
@@ -116,6 +120,6 @@ mobibox up -d --build --wait
 
 - Sign in as Admin and create a test Service, edit it, and toggle its status. Create an Editor and Viewer in Users and complete their required first password change. Check that the Editor can write Services and the Viewer can read them. Only the Admin should be able to delete a Service. See the [existing auth acceptance results](backend/docs/auth-12-acceptance.md) for the detailed permission matrix.
 - Test development persistence with `docker compose down` and `docker compose up -d --wait`. Use `mobibox down` and `mobibox up -d --wait` for the production equivalent. Reopen the created Service. Use `ps -a` with the same Compose command to confirm four healthy services and the successful one-shot migrator.
-- Check port mappings with `mobibox ps`, image sizes with `mobibox images`, and image layers with `docker image history --no-trunc "$(mobibox images -q api)"`. The official MySQL 8 image is about 231 MB compressed on linux/amd64, and its installed size can exceed the 300 MB target. [MySQL image metadata](https://github.com/docker-library/repo-info/blob/master/repos/mysql/remote/8.md)
+- Check port mappings with `mobibox ps`, image sizes with `mobibox images`, and image layers with `docker image history --no-trunc "$(mobibox images -q api)"`. Report the installed size shown by Compose for the required official `mysql:8` image. Docker Hub lists the compressed download size for each platform. [MySQL image metadata](https://hub.docker.com/layers/library/mysql/8.4)
 
 The current application uses development adapters for SMS and billing. Live Checkout delivery and settlement require real provider integrations. The existing Pomelo provider targets EF Core 9, which reached the end of Microsoft support in November 2026. A supported provider and EF Core upgrade is needed for ongoing production maintenance. [EF Core support policy](https://learn.microsoft.com/en-us/ef/core/what-is-new/index)
