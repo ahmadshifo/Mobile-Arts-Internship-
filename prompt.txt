@@ -1,0 +1,56 @@
+I am moving my MobiBox Lite development environment to this Windows device.
+Work in the repository I just cloned from ahmadshifo/Mobile-Arts-Internship-.
+Restore my local app from the private handoff folder and verify it. I will
+provide the folder path if it is not in Downloads. Read files locally.
+Keep credentials, SQL records, private keys and tokens out of chat, logs,
+commits and GitHub. Do not ask me to paste the private files into this prompt.
+
+1. Check git status, remotes and branch. Use feature/aws-ecs and fetch
+   updates; fast-forward a clean checkout. Preserve any existing work.
+   Read ThingsToDownload.txt, README.md and docs/aws-runbook.md. Verify
+   Docker Desktop's Linux engine, Compose v2 and Git. Help me install any
+   missing prerequisites. Restore frontend dependencies with npm ci if I
+   use the editor locally, and restore .NET dependencies for backend work.
+
+2. Locate MobiBox-private-20261223-145614 outside the clone. It contains
+   .env, database.sql, api-keys.tar.gz, caddy-data.tar.gz, caddy-config.tar.gz,
+   table-counts.txt and SHA256SUMS. Verify every checksum before restore
+   (Git Bash: sha256sum -c SHA256SUMS inside that folder). Keep the directory
+   private. If missing or incomplete, ask for the private transfer and pause
+   restoration. A newly seeded database does not recover my saved records.
+
+3. On a fresh checkout copy the private .env to the project root without
+   displaying it. Verify Git ignores it. Check Docker projects, volumes,
+   port conflicts and existing .env first. Use a fresh project/volumes for
+   restore. Ask me before replacing existing data or configuration.
+   Start only db with docker compose up -d --wait db.
+
+4. Use the README's MySQL restore command with docker compose exec -T db
+   and the credentials already inside the container. Import database.sql
+   before starting API or frontend. Use binary-safe file redirection, e.g.
+   Git Bash with MSYS_NO_PATHCONV=1. Check the import exit status. Restore
+   api-keys.tar.gz into /var/lib/mobibox/keys using the README's one-off
+   api container method. Similarly restore caddy-data.tar.gz into /data
+   and caddy-config.tar.gz into /config using one-off proxy containers
+   with --no-deps and --entrypoint tar. Use the same Compose project for
+   every command. Verify volume contents and service-user access without
+   printing key contents.
+
+5. Before application startup compare exact per-table SELECT COUNT(*)
+   results in the restored app database with table-counts.txt, including
+   migration history. Report discrepancies without printing records.
+   Run docker compose up -d --build --wait. Verify four healthy runtime
+   services, migrator exit 0, http://localhost and /api/health. Let me
+   sign in privately with my existing Admin and confirm a saved Service.
+   Recheck persistence after a normal down/up (preserve volumes).
+
+6. Reauthenticate the AWS CLI on this device with the mobibox-staging
+   profile in eu-north-1 and verify the account and role against the
+   runbook. Sign in to GitHub as needed. For existing EC2 administration,
+   ask for the securely transferred SSH key path if needed. This handoff
+   covers local Compose data. Leave AWS resources as they are.
+
+7. Report what passed, anything still missing, and which checks require
+   me. Browser sessions, machine sign-ins, and OS settings are device-specific.
+   Resume the ECS learning task from the first open runbook checkpoint
+   with me after local verification; I create infrastructure manually.
