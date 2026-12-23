@@ -1,0 +1,63 @@
+MobiBox Lite | Second-device setup (Windows)
+
+For running the project locally
+
+1. Install Git for Windows: https://git-scm.com/downloads/win
+2. Enable WSL 2 and hardware virtualization. On a managed laptop ask IT
+   to enable these and install Docker Desktop before you leave campus.
+   WSL setup: https://learn.microsoft.com/windows/wsl/install
+3. Install Docker Desktop for Windows and start it. Choose the WSL 2
+   engine and Linux containers. Docker Compose v2 is included.
+   https://docs.docker.com/desktop/setup/install/windows-install/
+4. Open PowerShell and verify: git --version, docker version,
+   and docker compose version. Docker version should show a Server section.
+
+Get the latest work and run it
+
+   git clone --branch feature/aws-ecs https://github.com/ahmadshifo/Mobile-Arts-Internship-.git mobibox-lite
+   cd mobibox-lite
+   Copy-Item .env.example .env
+   notepad .env
+
+On a fresh clone, fill in the database passwords, JWT signing key and
+bootstrap Admin settings. See "Local setup" in README.md for the PowerShell
+key generator and password requirements. Save the file, then run:
+
+   docker compose up -d --build --wait
+   docker compose ps -a
+
+Open http://localhost and sign in with the Admin configured above.
+Expected: db, api, frontend and proxy are healthy; migrator exits with 0.
+For later updates on this branch: git pull --ff-only
+To stop and keep local data: docker compose down
+
+For the AWS learning task
+
+Install AWS CLI v2 for Windows: https://aws.amazon.com/cli/
+Use a version that supports "aws login". In a new PowerShell window:
+
+   aws --version
+   aws configure set region eu-north-1 --profile mobibox-staging
+   aws login --profile mobibox-staging
+   aws sts get-caller-identity --profile mobibox-staging
+
+Use your existing MFA-enabled AWS sign-in and confirm the account and role
+against docs/aws-runbook.md. For SSH access to the existing EC2 server,
+check ssh -V and enable the Windows OpenSSH Client if needed. Transfer
+the existing private key securely if you still need that access.
+
+Optional for editing or running outside containers
+
+Node.js 24 with npm: https://nodejs.org/en/download
+Run npm ci inside frontend so the editor can resolve the TypeScript packages.
+.NET 10 SDK: https://dotnet.microsoft.com/download/dotnet/10.0
+Run dotnet restore in backend. Docker supplies Node, .NET, MySQL and Caddy
+when you use Compose.
+
+Before leaving the first device
+
+Git carries source and configuration templates. A fresh clone starts with
+an empty local database. To keep existing records, follow "Back up and
+restore" in README.md before giving up the old device. Transfer database
+backups, key archives and required credentials privately. Keep the real
+.env, EC2 private key, login files and AWS session files out of GitHub.
